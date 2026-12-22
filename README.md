@@ -1,13 +1,13 @@
-# Boceto · DAW minimalista en el navegador
+# Minimalist browser-based DAW
 
-Un DAW sencillo para anotar ideas musicales: sin anuncios, sin suscripciones, sin instalar nada.
-Funciona en computadora y teléfono. Es un sitio estático (HTML + JavaScript), sin build.
+A simple DAW for jotting down musical ideas—no ads, no subscriptions, and no installation required.
+Works on both computers and phones. It is a static site (HTML + JavaScript) with no build process.
 
-## Qué incluye
+## Features
 
-- Pistas con **sintetizador**, **batería sintetizada**, **sampler** (cargas tu propio audio) y **plugins WAM** (instrumentos del navegador).
-- Piano roll táctil: toca para poner o quitar una nota, arrastra para desplazarte.
-- Volumen, paneo, mute y solo por pista.
-- Guardado automático en el navegador y proyectos como archivo (`.boceto.json`, incluye tus samples).
-- Exportar a **WAV** y a **MIDI**.
-- Instalable como app (PWA) y abre sin internet.
+- Tracks featuring a **synthesizer**, **synthesized drums**, a **sampler** (load your own audio), and **WAM plugins** (browser-based instruments).
+- Touch-enabled piano roll: tap to add or remove notes, drag to navigate.
+- Per-track volume, panning, mute, and solo controls.
+- Automatic browser-based saving; projects can be saved as files (`.boceto.json`, including your samples).
+- Export to **WAV** and **MIDI**.
+- Installable as an app (PWA) that works offline.
