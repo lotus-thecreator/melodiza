@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#111418">
+<title>Boceto · DAW minimalista</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <button id="play" class="btn primary" aria-label="Reproducir / Pausar">▶</button>
+  <button id="stop" class="btn" aria-label="Detener">■</button>
+  <label class="field">BPM <input id="bpm" type="number" min="40" max="240" value="120"></label>
+  <label class="field">Comp. <input id="bars" type="number" min="1" max="64" value="4"></label>
+  <span class="spacer"></span>
+  <button id="menuBtn" class="btn" aria-label="Menú">☰</button>
+</header>
+
+<section class="tracks" id="tracks" aria-label="Pistas"></section>
+
+<section class="rollbar">
+  <span id="rollTitle" class="muted">Sin pista</span>
+  <span class="spacer"></span>
+  <label class="field">Largo
+    <select id="noteLen">
+      <option value="1">1/16</option>
+      <option value="2" selected>1/8</option>
+      <option value="4">1/4</option>
+      <option value="8">1/2</option>
+      <option value="16">1</option>
+    </select>
+  </label>
+  <button id="instBtn" class="btn small">Instrumento</button>
+</section>
+
+<main class="roll" id="roll">
+  <div class="rollgrid" id="rollgrid">
+    <div class="keys" id="keys"></div>
+    <div class="canvaswrap" id="canvaswrap">
+      <canvas id="canvas"></canvas>
+      <div class="playhead" id="playhead"></div>
+    </div>
+  </div>
+</main>
+
+<!-- Menú de proyecto -->
+<dialog id="menu">
+  <form method="dialog" class="sheet">
+    <h2>Proyecto</h2>
+    <input id="projName" type="text" placeholder="Nombre del proyecto" maxlength="60">
+    <div class="grid2">
+      <button type="button" class="btn" id="newBtn">Nuevo</button>
+      <button type="button" class="btn" id="saveFileBtn">Guardar archivo</button>
+      <button type="button" class="btn" id="loadFileBtn">Abrir archivo</button>
+      <button type="button" class="btn" id="demoBtn">Cargar demo</button>
+      <button type="button" class="btn primary" id="wavBtn">Exportar WAV</button>
+      <button type="button" class="btn primary" id="midBtn">Exportar MIDI</button>
+    </div>
+    <p id="menuMsg" class="muted"></p>
+    <details>
+      <summary>Ajustes de plugins WAM</summary>
+      <label class="field col">URL del SDK de WAM (initializeWamHost.js)
+        <input id="sdkUrl" type="url" spellcheck="false">
+      </label>
+    </details>
+    <button class="btn" value="close">Cerrar</button>
+  </form>
+</dialog>
+
+<!-- Instrumento de la pista seleccionada -->
+<dialog id="inst">
+  <form method="dialog" class="sheet">
+    <h2 id="instTitle">Instrumento</h2>
+    <label class="field col">Nombre <input id="trkName" type="text" maxlength="30"></label>
+    <div id="instBody"></div>
+    <div class="grid2">
+      <button type="button" class="btn" id="clearNotes">Borrar notas</button>
+      <button type="button" class="btn danger" id="delTrack">Eliminar pista</button>
+    </div>
+    <button class="btn" value="close">Listo</button>
+  </form>
+</dialog>
+
+<!-- Nueva pista -->
+<dialog id="addMenu">
+  <form method="dialog" class="sheet">
+    <h2>Nueva pista</h2>
+    <div class="grid2">
+      <button type="button" class="btn" data-add="synth">Sintetizador</button>
+      <button type="button" class="btn" data-add="drums">Batería</button>
+      <button type="button" class="btn" data-add="sampler">Sampler (tu audio)</button>
+      <button type="button" class="btn" data-add="wam">Plugin WAM</button>
+    </div>
+    <button class="btn" value="close">Cancelar</button>
+  </form>
+</dialog>
+
+<input id="filePick" type="file" hidden>
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

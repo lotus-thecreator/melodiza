@@ -1,0 +1,14 @@
+{
+  "name": "Boceto · DAW minimalista",
+  "short_name": "Boceto",
+  "description": "Un DAW simple en el navegador, sin anuncios ni suscripciones.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111418",
+  "theme_color": "#111418",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
