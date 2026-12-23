@@ -4,9 +4,10 @@ import * as S from './storage.js';
 
 const $ = (id) => document.getElementById(id);
 const engine = new Engine();
-let project = S.newProject();
+let project = { name: '', bpm: 120, bars: 4, tracks: [] };
+let currentId = null;              // id del proyecto abierto
 let sampleFiles = new Map();       // trackId -> Blob
-let selId = project.tracks[0].id;
+let selId = null;
 let resumeStep = 0;
 let pickMode = null;
 
@@ -24,16 +25,26 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
 }
 
-let saveTimer;
+// Autoguardado del proyecto abierto (con espera de 0.8 s) y guardado inmediato al salir.
+let saveTimer, dirty = false;
 function changed() {
+  if (!currentId) return;
+  dirty = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => S.saveLocal(project, sampleFiles).catch(() => {}), 800);
+  saveTimer = setTimeout(flush, 800);
+}
+async function flush() {
+  clearTimeout(saveTimer);
+  if (!currentId || !dirty) return;
+  dirty = false;
+  try { await S.saveProject(currentId, project, sampleFiles); }
+  catch (e) { dirty = true; console.warn(e); toast('No se pudo guardar el proyecto'); }
 }
 
 // ---------- pistas ----------
 function renderTracks() {
   const box = $('tracks');
-  const kinds = { synth: 'Sintetizador', drums: 'Batería', sampler: 'Sampler', wam: 'Plugin WAM' };
+  const kinds = { synth: 'MIDI', drums: 'Batería', sampler: 'Audio', wam: 'Plugin WAM' };
   box.innerHTML = project.tracks.map((t) => `
     <div class="track ${t.id === selId ? 'sel' : ''}" data-id="${t.id}">
       <div class="top"><span class="dot" style="background:${t.color}"></span>
@@ -236,9 +247,6 @@ $('filePick').onchange = async (e) => {
       sampleFiles.set(t.id, file); t.sampleName = file.name; changed();
       const el = $('iSampleName'); if (el) el.textContent = file.name;
       toast('Audio cargado');
-    } else if (pickMode === 'project') {
-      const p = await S.projectFromFile(file);
-      await adopt(p.project, p.samples); toast('Proyecto abierto'); $('menu').close();
     }
   } catch (err) { console.warn(err); toast('No se pudo leer el archivo: ' + (err.message || 'formato no válido')); }
 };
@@ -250,18 +258,16 @@ async function adopt(p, samples) {
   for (const [id, blob] of sampleFiles) { try { await engine.loadSampleFile(id, blob); } catch (e) { console.warn(e); } }
   selId = project.tracks[0]?.id || null;
   $('bpm').value = project.bpm; $('bars').value = project.bars; $('projName').value = project.name;
-  renderTracks(); renderRoll(); changed();
+  renderTracks(); renderRoll();
 }
 
 // ---------- menú ----------
 $('menuBtn').onclick = () => { $('projName').value = project.name; $('sdkUrl').value = engine.sdkUrl; $('menuMsg').textContent = ''; $('menu').showModal(); };
 $('projName').oninput = (e) => { project.name = e.target.value || 'Mi boceto'; changed(); };
 $('sdkUrl').onchange = (e) => { engine.sdkUrl = e.target.value.trim(); localStorage.setItem('wamSdkUrl', engine.sdkUrl); engine.wamHostPromise = null; };
-$('newBtn').onclick = async () => { if (confirm('¿Empezar un proyecto nuevo? Se pierde el actual si no lo guardaste.')) { await adopt(S.newProject(), new Map()); $('menu').close(); } };
 $('saveFileBtn').onclick = async () => {
   download(await S.projectToFileBlob(project, sampleFiles), `${project.name.replace(/[^\w\- ]+/g, '')}.boceto.json`);
 };
-$('loadFileBtn').onclick = () => { pickMode = 'project'; const f = $('filePick'); f.accept = '.json,application/json'; f.click(); };
 $('wavBtn').onclick = async () => {
   $('menuMsg').textContent = 'Renderizando…';
   try {
@@ -271,28 +277,45 @@ $('wavBtn').onclick = async () => {
   } catch (err) { console.warn(err); $('menuMsg').textContent = 'No se pudo exportar: ' + err.message; }
 };
 $('midBtn').onclick = () => { download(projectToMidi(project), `${project.name.replace(/[^\w\- ]+/g, '')}.mid`); $('menuMsg').textContent = 'MIDI listo.'; };
-$('demoBtn').onclick = async () => {
-  const p = S.newProject(); p.name = 'Demo'; p.bars = 4;
-  const [dr, sy] = p.tracks;
-  for (let b = 0; b < 4; b++) {
-    const o = b * 16;
-    [0, 8, 10].forEach((s) => dr.notes.push({ t: o + s, d: 1, p: 36, v: 0.9 }));
-    [4, 12].forEach((s) => dr.notes.push({ t: o + s, d: 1, p: 38, v: 0.8 }));
-    for (let s = 0; s < 16; s += 2) dr.notes.push({ t: o + s, d: 1, p: 42, v: 0.5 });
-  }
-  const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
-  chords.forEach((c, b) => c.forEach((n) => { sy.notes.push({ t: b * 16, d: 6, p: n, v: 0.7 }); sy.notes.push({ t: b * 16 + 8, d: 6, p: n, v: 0.6 }); }));
-  await adopt(p, new Map()); $('menu').close(); toast('Demo cargada');
-};
 
 window.addEventListener('resize', renderRoll);
 
-// ---------- inicio ----------
-(async function init() {
-  try {
-    const saved = await S.loadLocal();
-    if (saved && saved.project.tracks) { await adopt(saved.project, saved.samples); return; }
-  } catch (e) { console.warn(e); }
-  renderTracks(); renderRoll();
-})();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+// ---------- conexión con la pantalla de inicio ----------
+export function initStudio() {
+  const goHome = () => { $('menu').open && $('menu').close(); location.hash = '#/'; };
+  $('backBtn').onclick = goHome;
+  $('homeBtn').onclick = goHome;
+  // En el teléfono la pestaña puede cerrarse sin avisar: guardar al ocultarse.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  window.addEventListener('pagehide', flush);
+}
+
+// Carga el proyecto en el estudio. Devuelve false si no existe.
+export async function openStudio(id) {
+  await flush();
+  const rec = await S.loadProject(id);
+  if (!rec) return false;
+  currentId = null;            // evita guardados mientras se reemplaza el contenido
+  await adopt(rec.project, rec.samples);
+  currentId = id; dirty = false;
+  $('tracks').scrollLeft = 0; $('roll').scrollTop = 0; $('roll').scrollLeft = 0;
+  return true;
+}
+
+// Se llama cuando el estudio ya es visible. "fresh" = tipo con el que se creó el proyecto.
+export function afterOpen(fresh) {
+  const t = sel();
+  if (fresh && t && (t.type === 'sampler' || t.type === 'wam')) openInstrument();
+  // Teclado y batería: llevar la vista a una zona útil del piano roll
+  if (t && t.type !== 'drums') {
+    const r = $('roll'), mid = (84 - 72) * cssPx('--row');
+    r.scrollTop = mid;
+  }
+}
+
+export async function closeStudio() {
+  engine.stop(); $('play').textContent = '▶'; resumeStep = 0;
+  for (const d of ['menu', 'inst', 'addMenu']) { const el = $(d); if (el.open) el.close(); }
+  await flush();
+  currentId = null;
+}

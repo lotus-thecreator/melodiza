@@ -1,7 +1,7 @@
 // Service worker: guarda los archivos de la app para que abra sin internet.
 // Sube el número de VERSION cuando cambies archivos para forzar la actualización.
-const VERSION = 'boceto-v1';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'audio.js', 'export.js', 'storage.js', 'manifest.webmanifest', 'icon.svg'];
+const VERSION = 'boceto-v2';
+const FILES = ['./', 'index.html', 'style.css', 'main.js', 'home.js', 'app.js', 'audio.js', 'export.js', 'storage.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

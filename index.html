@@ -6,10 +6,37 @@
 <meta name="theme-color" content="#111418">
 <title>Boceto · DAW minimalista</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+<!-- ============ INICIO: tus proyectos ============ -->
+<div id="home" class="home" hidden>
+  <header class="homebar">
+    <div class="brand">
+      <svg viewBox="0 0 512 512" width="28" height="28" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#1a1f26"/><g fill="#5ee0b0"><rect x="96" y="288" width="96" height="48" rx="12"/><rect x="224" y="208" width="128" height="48" rx="12"/><rect x="288" y="304" width="96" height="48" rx="12"/><rect x="128" y="160" width="64" height="48" rx="12" opacity=".6"/></g></svg>
+      <span>Boceto</span>
+    </div>
+    <span class="spacer"></span>
+    <button id="importBtn" class="btn small">Importar</button>
+    <button id="newBtn" class="btn primary small">+ Nuevo</button>
+  </header>
+  <main class="homemain">
+    <h1>Tus proyectos</h1>
+    <div id="projGrid" class="pgrid" aria-live="polite"></div>
+    <p id="homeHint" class="muted hint" hidden>
+      Aún no tienes proyectos. Crea uno nuevo o prueba el
+      <button type="button" class="linkbtn" id="demoBtn">proyecto de ejemplo</button>.
+    </p>
+    <p class="muted foot">Tus proyectos se guardan solo en este navegador. Usa «Exportar archivo» en el menú ⋯ de cada proyecto para llevarlos a otra computadora.</p>
+  </main>
+</div>
+
+<!-- ============ ESTUDIO ============ -->
+<div id="studio" class="studio" hidden>
 <header class="bar">
+  <button id="backBtn" class="btn" aria-label="Volver a proyectos">←</button>
   <button id="play" class="btn primary" aria-label="Reproducir / Pausar">▶</button>
   <button id="stop" class="btn" aria-label="Detener">■</button>
   <label class="field">BPM <input id="bpm" type="number" min="40" max="240" value="120"></label>
@@ -44,17 +71,16 @@
     </div>
   </div>
 </main>
+</div>
 
-<!-- Menú de proyecto -->
+<!-- Menú del estudio -->
 <dialog id="menu">
   <form method="dialog" class="sheet">
     <h2>Proyecto</h2>
     <input id="projName" type="text" placeholder="Nombre del proyecto" maxlength="60">
     <div class="grid2">
-      <button type="button" class="btn" id="newBtn">Nuevo</button>
-      <button type="button" class="btn" id="saveFileBtn">Guardar archivo</button>
-      <button type="button" class="btn" id="loadFileBtn">Abrir archivo</button>
-      <button type="button" class="btn" id="demoBtn">Cargar demo</button>
+      <button type="button" class="btn" id="saveFileBtn">Exportar archivo</button>
+      <button type="button" class="btn" id="homeBtn">Mis proyectos</button>
       <button type="button" class="btn primary" id="wavBtn">Exportar WAV</button>
       <button type="button" class="btn primary" id="midBtn">Exportar MIDI</button>
     </div>
@@ -83,22 +109,55 @@
   </form>
 </dialog>
 
-<!-- Nueva pista -->
+<!-- Nueva pista (dentro del estudio) -->
 <dialog id="addMenu">
   <form method="dialog" class="sheet">
     <h2>Nueva pista</h2>
     <div class="grid2">
-      <button type="button" class="btn" data-add="synth">Sintetizador</button>
+      <button type="button" class="btn" data-add="synth">Teclado (MIDI)</button>
       <button type="button" class="btn" data-add="drums">Batería</button>
-      <button type="button" class="btn" data-add="sampler">Sampler (tu audio)</button>
+      <button type="button" class="btn" data-add="sampler">Audio</button>
       <button type="button" class="btn" data-add="wam">Plugin WAM</button>
     </div>
     <button class="btn" value="close">Cancelar</button>
   </form>
 </dialog>
 
+<!-- Nuevo proyecto (inicio) -->
+<dialog id="newDlg">
+  <form method="dialog" class="sheet">
+    <h2>Nuevo proyecto</h2>
+    <label class="field col">Nombre <input id="newName" type="text" maxlength="60" placeholder="Mi boceto"></label>
+    <p class="muted">¿Con qué quieres empezar?</p>
+    <div class="opts">
+      <button type="button" class="opt" data-kind="audio"><span class="oi">🎧</span><span><b>Audio</b><small>Carga tu propio audio o sample</small></span></button>
+      <button type="button" class="opt" data-kind="drums"><span class="oi">🥁</span><span><b>Batería</b><small>Arma un ritmo paso a paso</small></span></button>
+      <button type="button" class="opt" data-kind="midi"><span class="oi">🎹</span><span><b>MIDI · Teclado</b><small>Sintetizador con piano roll</small></span></button>
+      <button type="button" class="opt" data-kind="wam"><span class="oi">🔌</span><span><b>Plugin WAM</b><small>Instrumento del navegador</small></span></button>
+      <button type="button" class="opt" data-kind="empty"><span class="oi">▫️</span><span><b>Vacío</b><small>Empieza sin pistas</small></span></button>
+    </div>
+    <button class="btn" value="close">Cancelar</button>
+  </form>
+</dialog>
+
+<!-- Acciones de un proyecto (inicio) -->
+<dialog id="projDlg">
+  <form method="dialog" class="sheet">
+    <h2>Proyecto</h2>
+    <label class="field col">Nombre <input id="renameInput" type="text" maxlength="60"></label>
+    <button type="button" class="btn primary" id="renameBtn">Guardar nombre</button>
+    <div class="grid2">
+      <button type="button" class="btn" id="dupBtn">Duplicar</button>
+      <button type="button" class="btn" id="exportBtn">Exportar archivo</button>
+    </div>
+    <button type="button" class="btn danger" id="deleteBtn">Eliminar proyecto</button>
+    <button class="btn" value="close">Cerrar</button>
+  </form>
+</dialog>
+
 <input id="filePick" type="file" hidden>
+<input id="homeFile" type="file" accept=".json,application/json" hidden>
 <div id="toast" class="toast" role="status"></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="main.js"></script>
 </body>
 </html>
