@@ -1,4 +1,4 @@
-#DAW minimalista en el navegador
+# DAW minimalista en el navegador
 
 Un DAW sencillo para anotar ideas musicales: sin anuncios, sin suscripciones, sin instalar nada.
 Funciona en computadora y teléfono. Es un sitio estático (HTML + JavaScript), sin build.
