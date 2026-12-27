@@ -1,10 +1,13 @@
-// Exportación: WAV (render offline) y MIDI (.mid).
+// Exportación: WAV (render offline, con efectos) y MIDI (.mid).
 import { playTrackNote, STEPS_PER_BAR } from './audio.js';
+import { Strip } from './fx.js';
+import { flatNotes } from './clips.js';
 
-export async function renderWav(project, buffers, onProgress) {
+export async function renderWav(project, buffers) {
   const stepDur = 60 / project.bpm / 4;
   const total = project.bars * STEPS_PER_BAR * stepDur;
-  const tail = 2; // cola para reverb/release
+  let tail = 2; // cola para release y reverb
+  for (const t of project.tracks) if (t.fx.reverb.on) tail = Math.max(tail, t.fx.reverb.size + 1);
   const sr = 44100;
   const ctx = new OfflineAudioContext(2, Math.ceil((total + tail) * sr), sr);
   const master = ctx.createGain();
@@ -15,17 +18,16 @@ export async function renderWav(project, buffers, onProgress) {
   const anySolo = project.tracks.some((t) => t.solo);
   let skipped = 0;
   for (const tr of project.tracks) {
-    if (tr.type === 'wam') { if (tr.notes.length) skipped++; continue; }
+    const notes = flatNotes(tr);
+    if (tr.type === 'wam') { if (notes.length) skipped++; continue; }
     const audible = !tr.mute && (!anySolo || tr.solo);
-    if (!audible) continue;
-    const g = ctx.createGain(); g.gain.value = tr.vol;
-    const p = ctx.createStereoPanner(); p.pan.value = tr.pan;
-    g.connect(p); p.connect(master);
-    for (const n of tr.notes) {
-      playTrackNote(ctx, g, tr, n.t * stepDur, n.d * stepDur, n.p, n.v ?? 0.8, buffers.get(tr.id));
+    if (!audible || !notes.length) continue;
+    const strip = new Strip(ctx, master, false);
+    strip.setFx(tr.fx); strip.setMix(tr.vol, tr.pan);
+    for (const n of notes) {
+      playTrackNote(ctx, strip.input, tr, n.t * stepDur, n.d * stepDur, n.p, n.v ?? 0.8, buffers.get(tr.id));
     }
   }
-  if (onProgress) onProgress(0.5);
   const rendered = await ctx.startRendering();
   return { blob: audioBufferToWav(rendered), skipped };
 }
@@ -67,13 +69,12 @@ const str = (s) => [...s].map((c) => c.charCodeAt(0) & 127);
 export function projectToMidi(project) {
   const PPQ = 480, tickPerStep = PPQ / 4;
   const tracks = [];
-  // pista 0: tempo
   const mpqn = Math.round(60000000 / project.bpm);
   tracks.push([0, 0xff, 0x51, 3, (mpqn >> 16) & 255, (mpqn >> 8) & 255, mpqn & 255, 0, 0xff, 0x2f, 0]);
   project.tracks.forEach((tr, i) => {
     const ch = tr.type === 'drums' ? 9 : i % 9;
     const ev = [];
-    for (const n of tr.notes) {
+    for (const n of flatNotes(tr)) {
       const on = Math.round(n.t * tickPerStep);
       const off = Math.round((n.t + n.d) * tickPerStep);
       const vel = Math.max(1, Math.min(127, Math.round((n.v ?? 0.8) * 127)));

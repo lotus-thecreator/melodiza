@@ -2,6 +2,9 @@
 //   proj:<id>            -> proyecto completo
 //   meta:<id>            -> resumen ligero para la lista (nombre, fecha, miniatura)
 //   sample:<id>:<track>  -> audios cargados (Blob)
+import { defaultFx, mergeFx } from './fx.js';
+import { flatNotes, defaultPat, SLOTS } from './clips.js';
+
 const DB = 'boceto-daw', STORE = 'kv';
 
 function open() {
@@ -38,16 +41,27 @@ export function newTrack(type, index) {
     id: newId(), type, name: `${names[type]} ${index + 1}`,
     color: COLORS[index % COLORS.length],
     vol: 0.8, pan: 0, mute: false, solo: false,
-    notes: [],
+    clips: [], slots: Array(SLOTS).fill(null),
+    fx: defaultFx(),
     synth: { wave: 'sawtooth', cutoff: 6000, attack: 0.01, release: 0.2 },
     root: 60, sampleName: '', wamUrl: '',
   };
 }
 
+// Bloque nuevo. En la línea de tiempo usa start/len; en los bucles solo importa el patrón.
+export function newClip(type, start = 0, label = 'Bloque') {
+  const pat = defaultPat(type);
+  return { id: newId(), name: label, start, pat, len: Math.max(pat, 32), notes: [] };
+}
+
 // kind: 'audio' | 'drums' | 'midi' | 'wam' | 'empty'
 export function newProject(kind = 'empty', name = 'Mi boceto') {
   const p = { name, bpm: 120, bars: 4, tracks: [] };
-  const add = (type) => p.tracks.push(newTrack(type, p.tracks.length));
+  const add = (type) => {
+    const t = newTrack(type, p.tracks.length);
+    t.clips.push(newClip(type, 0, 'Bloque 1'));
+    p.tracks.push(t);
+  };
   if (kind === 'audio') add('sampler');
   else if (kind === 'drums') add('drums');
   else if (kind === 'midi') add('synth');
@@ -56,20 +70,51 @@ export function newProject(kind = 'empty', name = 'Mi boceto') {
 }
 
 export function makeDemo() {
-  const p = newProject('empty', 'Demo');
-  p.tracks.push(newTrack('drums', 0), newTrack('synth', 1));
+  const p = { name: 'Demo', bpm: 120, bars: 4, tracks: [newTrack('drums', 0), newTrack('synth', 1)] };
   const [dr, sy] = p.tracks;
-  for (let b = 0; b < 4; b++) {
-    const o = b * 16;
-    [0, 8, 10].forEach((s) => dr.notes.push({ t: o + s, d: 1, p: 36, v: 0.9 }));
-    [4, 12].forEach((s) => dr.notes.push({ t: o + s, d: 1, p: 38, v: 0.8 }));
-    for (let s = 0; s < 16; s += 2) dr.notes.push({ t: o + s, d: 1, p: 42, v: 0.5 });
-  }
+  const beat = (fill) => {
+    const notes = [];
+    [0, 8, 10].forEach((s) => notes.push({ t: s, d: 1, p: 36, v: 0.9 }));
+    [4, 12].forEach((s) => notes.push({ t: s, d: 1, p: 38, v: 0.8 }));
+    for (let s = 0; s < 16; s += 2) notes.push({ t: s, d: 1, p: 42, v: 0.5 });
+    if (fill) [13, 14, 15].forEach((s) => notes.push({ t: s, d: 1, p: 45, v: 0.7 }));
+    return notes;
+  };
   const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
+  const chordNotes = [];
   chords.forEach((c, b) => c.forEach((n) => {
-    sy.notes.push({ t: b * 16, d: 6, p: n, v: 0.7 });
-    sy.notes.push({ t: b * 16 + 8, d: 6, p: n, v: 0.6 });
+    chordNotes.push({ t: b * 16, d: 6, p: n, v: 0.7 }, { t: b * 16 + 8, d: 6, p: n, v: 0.6 });
   }));
+  const arp = [];
+  for (let s = 0; s < 32; s++) arp.push({ t: s, d: 1, p: [57, 60, 64, 69][s % 4] + (s >= 16 ? -5 : 0), v: 0.6 });
+  dr.clips.push({ id: newId(), name: 'Ritmo', start: 0, pat: 16, len: 64, notes: beat(false) });
+  sy.clips.push({ id: newId(), name: 'Acordes', start: 0, pat: 64, len: 64, notes: chordNotes });
+  dr.slots[0] = { id: newId(), name: 'Ritmo', start: 0, pat: 16, len: 16, notes: beat(false) };
+  dr.slots[1] = { id: newId(), name: 'Con fill', start: 0, pat: 16, len: 16, notes: beat(true) };
+  sy.slots[0] = { id: newId(), name: 'Acordes', start: 0, pat: 64, len: 64, notes: chordNotes };
+  sy.slots[1] = { id: newId(), name: 'Arpegio', start: 0, pat: 32, len: 32, notes: arp };
+  return p;
+}
+
+// Lleva proyectos de versiones anteriores (notas sueltas por pista) al formato de bloques. Es idempotente.
+export function ensureShape(p) {
+  p.bpm = p.bpm || 120; p.bars = p.bars || 4; p.tracks = p.tracks || [];
+  for (const t of p.tracks) {
+    t.fx = mergeFx(t.fx);
+    if (!Array.isArray(t.clips)) {
+      t.clips = [];
+      if (t.notes && t.notes.length) {
+        const pat = Math.max(16, p.bars * 16);
+        t.clips.push({ id: newId(), name: 'Bloque 1', start: 0, pat, len: pat, notes: t.notes });
+      }
+    }
+    delete t.notes;
+    if (!Array.isArray(t.slots)) t.slots = [];
+    while (t.slots.length < SLOTS) t.slots.push(null);
+    for (const c of [...t.clips, ...t.slots.filter(Boolean)]) {
+      c.pat = c.pat || 16; c.len = c.len || c.pat; c.start = c.start || 0; c.notes = c.notes || [];
+    }
+  }
   return p;
 }
 
@@ -80,11 +125,12 @@ function makeMeta(id, p) {
   return {
     id, name: p.name, updated: Date.now(), bpm: p.bpm, bars: p.bars,
     types: p.tracks.map((t) => t.type),
-    thumb: p.tracks.map((t) => ({ c: t.color, n: t.notes.slice(0, 200).map((n) => [n.t, n.p, n.d]) })),
+    thumb: p.tracks.map((t) => ({ c: t.color, n: flatNotes(t).slice(0, 220).map((n) => [n.t, n.p, n.d]) })),
   };
 }
 
 export async function saveProject(id, project, sampleFiles = null) {
+  ensureShape(project);
   await kvSet('proj:' + id, project);
   await kvSet('meta:' + id, makeMeta(id, project));
   if (!sampleFiles) return;
@@ -104,6 +150,7 @@ export async function saveProject(id, project, sampleFiles = null) {
 export async function loadProject(id) {
   const project = await kvGet('proj:' + id);
   if (!project) return null;
+  ensureShape(project);
   const samples = new Map();
   for (const t of project.tracks) {
     const key = 'sample:' + id + ':' + t.id;
@@ -143,7 +190,7 @@ export async function duplicateProject(id) {
   return nid;
 }
 
-// Proyecto de la versión anterior (una sola clave 'project') -> primer proyecto de la lista.
+// Proyecto de la primera versión (una sola clave 'project') -> primer proyecto de la lista.
 let migrating = null;
 function migrateLegacy() {
   if (!migrating) migrating = (async () => {
@@ -170,12 +217,13 @@ const blobToDataUrl = (b) => new Promise((res, rej) => {
 export async function projectToFileBlob(project, sampleFiles) {
   const samples = {};
   for (const [id, blob] of sampleFiles) samples[id] = await blobToDataUrl(blob);
-  return new Blob([JSON.stringify({ format: 'boceto-daw', version: 1, project, samples })], { type: 'application/json' });
+  return new Blob([JSON.stringify({ format: 'boceto-daw', version: 2, project, samples })], { type: 'application/json' });
 }
 
 export async function projectFromFile(file) {
   const data = JSON.parse(await file.text());
   if (data.format !== 'boceto-daw' || !data.project || !Array.isArray(data.project.tracks)) throw new Error('No es un proyecto de Boceto');
+  ensureShape(data.project);
   const samples = new Map();
   for (const [id, url] of Object.entries(data.samples || {})) samples.set(id, await (await fetch(url)).blob());
   return { project: data.project, samples };

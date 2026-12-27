@@ -1,0 +1,123 @@
+// Ayuda (?): qué hace cada gesto, con pestañas para teléfono y computadora.
+import { $, on } from './state.js';
+
+const S = (id, title, rows) => ({ id, title, rows });
+
+const PHONE = [
+  S('timeline', 'Línea de tiempo', [
+    ['1 toque en un bloque', 'Lo selecciona. Abajo aparecen sus botones: Editar, Duplicar y Eliminar.'],
+    ['2 toques seguidos en un bloque', 'Abre el editor de notas o de batería.'],
+    ['Arrastrar un bloque (1 dedo)', 'Lo mueve. Se pega al compás; cambia el imán 🧲 de abajo a Negra o Paso para más precisión. Si lo arrastras a otra pista del mismo tipo, se cambia de pista.'],
+    ['Arrastrar el borde derecho', 'Alarga o acorta el bloque. Al alargar, el patrón se repite (loop).'],
+    ['2 toques en un carril vacío', 'Crea un bloque nuevo ahí.'],
+    ['Deslizar en zona vacía (1 dedo)', 'Mueve la vista de la línea de tiempo.'],
+    ['Tocar la regla de arriba', 'Pone el cursor de reproducción en ese punto.'],
+    ['Botones − y +', 'Acercan o alejan la línea de tiempo. El «+» de la regla agrega 4 compases.'],
+    ['Tocar el nombre de una pista', 'Abre sus ajustes: sonido, volumen, paneo y efectos.'],
+  ]),
+  S('editor', 'Editor de notas (piano roll)', [
+    ['1 toque en un espacio vacío', 'Pone una nota con el largo elegido en «Largo».'],
+    ['Tocar, no soltar y arrastrar a la derecha', 'Crea la nota y la estira mientras arrastras.'],
+    ['Arrastrar el extremo derecho de una nota', 'La alarga o la acorta. Es la parte derecha, con una rayita oscura.'],
+    ['Arrastrar el cuerpo de una nota', 'La mueve en tiempo y en tono.'],
+    ['1 toque sobre una nota', 'La borra. Si fue sin querer, toca ↶ para deshacer.'],
+    ['2 dedos arrastrando', 'Mueve la vista arriba, abajo y a los lados (con 1 dedo la cuadrícula no se desplaza porque ahí dibujas).'],
+    ['2 dedos separándose o juntándose', 'Zoom horizontal. También sirven los botones − y +.'],
+    ['Tocar una tecla de la izquierda', 'Suena esa nota.'],
+    ['Compases', 'Cambia el largo del patrón: 1, 2, 4 u 8 compases.'],
+    ['⋯', 'Renombrar, repetir el patrón al doble, borrar notas o eliminar el bloque.'],
+  ]),
+  S('drums', 'Loop de batería', [
+    ['1 toque en una casilla', 'Pone o quita un golpe.'],
+    ['Arrastrar con 1 dedo sobre varias casillas', 'Pinta golpes (o los borra, según con qué casilla empezaste).'],
+    ['2 dedos arrastrando', 'Mueve la vista.'],
+  ]),
+  S('session', 'Bucles (como Ableton)', [
+    ['1 toque en un bucle', 'Lo lanza: empieza en el siguiente compás y se repite. Otro toque lo detiene.'],
+    ['Toque en una casilla con «+»', 'Crea un bucle vacío y abre el editor.'],
+    ['✎', 'Edita el bucle.'],
+    ['▶ de la izquierda (1 a 8)', 'Lanza toda la fila a la vez.'],
+    ['■ del encabezado', 'Detiene esa pista (o todas, la de la esquina).'],
+    ['Editor → ⋯ → Copiar a la línea de tiempo', 'Lleva un bucle a la línea de tiempo como bloque.'],
+  ]),
+  S('fx', 'Efectos', [
+    ['Nombre de la pista → pestaña Efectos', 'EQ (graves, medios, agudos), Reverb y Compresor. Activa cada uno con su interruptor.'],
+    ['Punto verde junto al nombre', 'Esa pista tiene efectos activos.'],
+  ]),
+];
+
+const PC = [
+  S('timeline', 'Línea de tiempo', [
+    ['Clic en un bloque', 'Lo selecciona; abajo aparecen Editar, Duplicar y Eliminar.'],
+    ['Doble clic en un bloque', 'Abre el editor de notas o de batería.'],
+    ['Arrastrar un bloque', 'Lo mueve (a otra pista del mismo tipo también). Se pega al compás; el imán 🧲 cambia el ajuste.'],
+    ['Arrastrar el borde derecho', 'Alarga o acorta; al alargar, el patrón se repite (loop).'],
+    ['Doble clic en un carril vacío', 'Crea un bloque nuevo.'],
+    ['Clic en la regla', 'Mueve el cursor de reproducción.'],
+    ['Rueda del mouse / Shift + rueda', 'Desplaza vertical / horizontal.'],
+    ['Supr o Retroceso', 'Elimina el bloque seleccionado.'],
+    ['Ctrl + D', 'Duplica el bloque seleccionado.'],
+    ['Espacio', 'Reproducir / pausa.'],
+    ['Ctrl + Z · Ctrl + Y', 'Deshacer · rehacer (también Ctrl + Mayús + Z).'],
+    ['Clic en el nombre de una pista', 'Abre sus ajustes: sonido, volumen, paneo y efectos.'],
+  ]),
+  S('editor', 'Editor de notas (piano roll)', [
+    ['Clic en un espacio vacío', 'Pone una nota con el largo elegido en «Largo».'],
+    ['Clic, mantener y arrastrar a la derecha', 'Crea la nota y la estira.'],
+    ['Arrastrar el extremo derecho de una nota', 'La alarga o la acorta (la parte derecha, con la rayita oscura).'],
+    ['Arrastrar el cuerpo de una nota', 'La mueve en tiempo y en tono.'],
+    ['Clic sobre una nota o clic derecho', 'La borra (Ctrl + Z la recupera).'],
+    ['Ctrl + rueda', 'Zoom horizontal. También los botones − y +.'],
+    ['Rueda / Shift + rueda', 'Desplaza arriba-abajo / a los lados.'],
+    ['Clic en una tecla de la izquierda', 'Suena esa nota.'],
+  ]),
+  S('drums', 'Loop de batería', [
+    ['Clic en una casilla', 'Pone o quita un golpe.'],
+    ['Arrastrar sobre varias casillas', 'Pinta o borra varios golpes.'],
+  ]),
+  S('session', 'Bucles (como Ableton)', [
+    ['Clic en un bucle', 'Lo lanza al inicio del siguiente compás; otro clic lo detiene.'],
+    ['Clic en «+»', 'Crea un bucle vacío y abre el editor.'],
+    ['✎', 'Edita el bucle.'],
+    ['▶ de la izquierda (1 a 8)', 'Lanza toda la fila.'],
+    ['■', 'Detiene una pista (o todas, la de la esquina).'],
+  ]),
+  S('fx', 'Efectos', [
+    ['Nombre de la pista → pestaña Efectos', 'EQ, Reverb y Compresor, cada uno con su interruptor.'],
+  ]),
+];
+
+let tab = null;
+
+function render(which, scrollTo) {
+  tab = which;
+  $('helpTabPhone').classList.toggle('on', which === 'phone');
+  $('helpTabPC').classList.toggle('on', which === 'pc');
+  const data = which === 'phone' ? PHONE : PC;
+  $('helpBody').innerHTML = data.map((s) => `<section id="help-${s.id}"><h3>${s.title}</h3><dl>${
+    s.rows.map(([k, v]) => `<div class="hrow"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>`).join('');
+  if (scrollTo) {
+    const el = $('help-' + scrollTo);
+    if (el) $('helpBody').scrollTop = el.offsetTop - 8;
+  } else $('helpBody').scrollTop = 0;
+}
+
+export function openHelp(section) {
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const dlg = $('helpDlg');
+  if (!dlg.open) dlg.showModal();
+  render(tab || (coarse ? 'phone' : 'pc'), section);
+}
+
+export function initHelp() {
+  $('helpTabPhone').onclick = () => render('phone');
+  $('helpTabPC').onclick = () => render('pc');
+  $('helpClose').onclick = () => $('helpDlg').close();
+  $('helpBtn').onclick = () => openHelp(sectionForView());
+  on('openHelp', openHelp);
+}
+
+function sectionForView() {
+  if ($('editor').open) return 'editor';
+  return document.body.dataset.mode === 'session' ? 'session' : 'timeline';
+}
