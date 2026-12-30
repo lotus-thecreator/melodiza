@@ -1,7 +1,7 @@
 // Motor: reloj/secuenciador (línea de tiempo o bucles), mezcla por pista y host de plugins WAM.
 import { STEPS_PER_BAR, playTrackNote } from './audio.js';
 import { Strip } from './fx.js';
-import { slotClip } from './clips.js';
+import { slotClip, songSteps } from './clips.js';
 
 export class Engine {
   constructor() {
@@ -154,7 +154,7 @@ export class Engine {
       this.first = false;
       this.nextTime += stepDur;
       this.step++;
-      if (this.mode === 'arr' && this.step >= p.bars * STEPS_PER_BAR) this.step = 0;
+      if (this.mode === 'arr' && this.step >= songSteps(p)) this.step = 0;
     }
   }
 

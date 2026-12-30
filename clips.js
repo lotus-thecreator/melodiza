@@ -1,9 +1,9 @@
 // Bloques (clips): cada bloque tiene un patrón de notas (pat pasos) que se repite hasta cubrir len pasos.
 // Los pasos son semicorcheas: 16 pasos = 1 compás.
 export const STEPS = 16;
-export const PATS = [16, 32, 64, 128];   // 1, 2, 4, 8 compases
+export const PATS = [16, 32, 64, 128, 256, 512];   // 1, 2, 4, 8, 16, 32 compases
 export const SLOTS = 8;                  // filas de la vista de Bucles
-export const MAX_BARS = 64;
+export const MAX_BARS = 1000;
 
 export const clipEnd = (c) => c.start + c.len;
 export const overlaps = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
@@ -45,6 +45,13 @@ export function freeSlot(track) {
 // Audio: un bloque de audio reproduce el archivo cargado tal cual (off = segundos recortados al inicio).
 export const stepSec = (bpm) => 60 / bpm / 4;
 export const audioSteps = (buf, bpm, off = 0) => Math.max(1, Math.ceil((buf.duration - off) / stepSec(bpm) - 1e-6));
+
+// Dónde termina la canción: el final del último bloque (mínimo 1 compás).
+export function songSteps(project) {
+  let m = 16;
+  for (const t of project.tracks) for (const c of t.clips) m = Math.max(m, clipEnd(c));
+  return Math.ceil(m / STEPS) * STEPS;
+}
 
 export const defaultPat = (type) => (type === 'drums' ? 16 : 32);
 export const deepCopy = (o) => JSON.parse(JSON.stringify(o));

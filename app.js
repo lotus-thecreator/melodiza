@@ -70,7 +70,8 @@ function addTrack(type) {
   clearUndo();
   $('addMenu').close(); emit('project'); changed();
   $('arrScroll').scrollTop = 1e6;
-  if (type === 'sampler' || type === 'wam') emit('openSheet', { trackId: t.id, tab: 'sound' });
+  if (type === 'sampler') emit('pickAudio', { trackId: t.id });
+  else if (type === 'wam') emit('openSheet', { trackId: t.id, tab: 'sound' });
 }
 
 // ---------- cargar / cerrar proyecto ----------
@@ -80,6 +81,10 @@ async function adopt(p, samples) {
   S.ensureShape(p);
   ST.project = p; ST.sampleFiles = new Map(samples); ST.engine.project = p;
   for (const [id, blob] of ST.sampleFiles) { try { await ST.engine.loadSampleFile(id, blob); } catch (e) { console.warn(e); } }
+  for (const t of p.tracks) {                // audio cargado pero sin bloque (proyectos anteriores): se coloca solo
+    const buf = ST.engine.buffers.get(t.id);
+    if (t.type === 'sampler' && buf && !t.clips.some((c) => c.audio)) { const c = S.addAudioClip(t, buf, p.bpm); if (c) p.bars = Math.max(p.bars, Math.ceil(clipEnd(c) / 16)); }
+  }
   ST.selTrack = p.tracks[0]?.id || null; ST.selClip = null;
   ST.resumeStep = 0; ST.lastStep = 0;
   clearUndo();
@@ -107,7 +112,7 @@ export function afterOpen(fresh) {
   if ((fresh === 'drums' || fresh === 'midi') && t.clips[0]) {
     ST.selClip = t.clips[0].id; renderArr();
     emit('openEditor', { trackId: t.id, kind: 'clip', id: t.clips[0].id });
-  } else if (fresh === 'audio' || fresh === 'wam') emit('openSheet', { trackId: t.id, tab: 'sound' });
+  } else if (fresh === 'wam') emit('openSheet', { trackId: t.id, tab: 'sound' });
 }
 
 export async function closeStudio() {
@@ -136,15 +141,10 @@ export function initStudio() {
 
   // menú del proyecto
   $('menuBtn').onclick = () => {
-    $('projName').value = ST.project.name; $('sdkUrl').value = ST.engine.sdkUrl; $('barsInput').value = ST.project.bars;
+    $('projName').value = ST.project.name; $('sdkUrl').value = ST.engine.sdkUrl;
     $('menuMsg').textContent = ''; $('menu').showModal();
   };
   $('projName').oninput = (e) => { ST.project.name = e.target.value || 'Mi proyecto'; changed(); };
-  $('barsInput').onchange = (e) => {
-    const need = Math.max(1, ...ST.project.tracks.flatMap((t) => t.clips.map((c) => Math.ceil(clipEnd(c) / 16))));
-    ST.project.bars = Math.max(need, Math.min(64, +e.target.value || 4));
-    e.target.value = ST.project.bars; emit('project'); changed();
-  };
   $('sdkUrl').onchange = (e) => { ST.engine.sdkUrl = e.target.value.trim(); localStorage.setItem('wamSdkUrl', ST.engine.sdkUrl); ST.engine.wamHostPromise = null; };
   $('saveFileBtn').onclick = async () => download(await S.projectToFileBlob(ST.project, ST.sampleFiles), `${safeName()}.melodiza.json`);
   $('wavBtn').onclick = async () => {

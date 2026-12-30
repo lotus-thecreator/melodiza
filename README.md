@@ -13,6 +13,7 @@ Un DAW minimalista en el navegador para anotar ideas musicales: sin anuncios, si
 - **Exportar** a WAV y MIDI; los proyectos también se guardan como archivo (`.melodiza.json`, con tus samples).
 - Guardado automático en el navegador, deshacer/rehacer y ayuda (?) con pestañas para teléfono y computadora.
 - Bloques de audio con onda, que suenan tal cual; bucles y línea de tiempo sincronizados; atajos de teclado (Espacio, Enter/Inicio/W, S, Ctrl+Z).
+- Línea de tiempo sin límite práctico de compases (hasta 1000), sin agregar nada a mano.
 - Instalable como app (PWA) y funciona sin conexión.
 
 ## Próximamente

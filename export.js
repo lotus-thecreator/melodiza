@@ -1,11 +1,11 @@
 // Exportación: WAV (render offline, con efectos) y MIDI (.mid).
 import { playTrackNote, STEPS_PER_BAR } from './audio.js';
 import { Strip } from './fx.js';
-import { flatNotes } from './clips.js';
+import { flatNotes, songSteps } from './clips.js';
 
 export async function renderWav(project, buffers) {
   const stepDur = 60 / project.bpm / 4;
-  const total = project.bars * STEPS_PER_BAR * stepDur;
+  const total = songSteps(project) * stepDur;
   let tail = 2; // cola para release y reverb
   for (const t of project.tracks) if (t.fx.reverb.on) tail = Math.max(tail, t.fx.reverb.size + 1);
   const sr = 44100;

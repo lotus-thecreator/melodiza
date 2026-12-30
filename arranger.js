@@ -20,8 +20,9 @@ const clipById = (track, id) => track.clips.find((c) => c.id === id) || null;
 const selectedClip = () => { const t = getTrack(ST.selTrack); return t ? clipById(t, ST.selClip) : null; };
 
 function totalBars() {
-  let m = ST.project.bars;
-  for (const t of ST.project.tracks) for (const c of t.clips) m = Math.max(m, Math.ceil(clipEnd(c) / 16));
+  // siempre hay espacio de sobra: 64 compases como mínimo y 16 más allá del último bloque
+  let m = 64;
+  for (const t of ST.project.tracks) for (const c of t.clips) m = Math.max(m, Math.ceil(clipEnd(c) / 16) + 16);
   return Math.min(MAX_BARS, m);
 }
 
@@ -37,7 +38,7 @@ export function render() {
   let rl = '';
   for (let b = 0; b < bars; b++) rl += `<div class="rtick" style="left:${b * bw}px">${b + 1}</div>`;
   $('ruler').style.width = bodyW + 'px';
-  $('ruler').innerHTML = rl + `<button class="rplus" id="addBars" aria-label="Agregar 4 compases" style="left:${bars * bw + 4}px">+</button>`;
+  $('ruler').innerHTML = rl;
   // carriles
   const lanes = $('lanes');
   lanes.replaceChildren();
@@ -51,7 +52,7 @@ export function render() {
       </div>
       <div class="lanebody" style="width:${bodyW}px"></div>`;
     const body = lane.querySelector('.lanebody');
-    if (!t.clips.length) body.innerHTML = `<span class="lanehint">${t.type === 'sampler' ? 'Toca el nombre de la pista y carga un audio' : 'Toca dos veces para crear un bloque'}</span>`;
+    if (!t.clips.length) body.innerHTML = t.type === 'sampler' ? '<button class="importbtn" data-import>＋ Importar audio</button>' : '<span class="lanehint">Toca dos veces para crear un bloque</span>';
     for (const c of t.clips) body.appendChild(clipEl(t, c));
     lanes.appendChild(lane);
   }
@@ -95,7 +96,7 @@ export function addClip(track, wantStart, label) {
   let c;
   if (track.type === 'sampler') {                 // pista de audio: el bloque es el audio cargado
     const buf = ST.engine.buffers.get(track.id);
-    if (!buf) { toast('Primero carga un audio: toca el nombre de la pista'); emit('openSheet', { trackId: track.id, tab: 'sound' }); return null; }
+    if (!buf) { emit('pickAudio', { trackId: track.id }); return null; }
     c = S.newAudioClip((track.sampleName || 'Audio').replace(/\.[^.]+$/, ''), 0, audioSteps(buf, ST.project.bpm));
   } else c = S.newClip(track.type, 0, label || `Bloque ${track.clips.length + 1}`);
   const start = findFreeStart(track, wantStart, c.len);
@@ -258,6 +259,8 @@ function onCancel(e) {
 
 // ---------- toques en carriles vacíos, encabezados y regla ----------
 function onLaneClick(e) {
+  const imp = e.target.closest('[data-import]');
+  if (imp) { const l = imp.closest('.lane'); if (l) emit('pickAudio', { trackId: l.dataset.track }); return; }
   const act = e.target.closest('[data-act]');
   const lane = e.target.closest('.lane');
   if (!lane) return;
@@ -287,11 +290,6 @@ function onLaneClick(e) {
 }
 
 function onRulerClick(e) {
-  if (e.target.closest('#addBars')) {
-    if (ST.project.bars >= MAX_BARS) return toast('Máximo 64 compases');
-    pushUndo(); ST.project.bars = Math.min(MAX_BARS, totalBars() + 4);
-    emit('project'); changed(); return;
-  }
   const x = e.clientX - $('ruler').getBoundingClientRect().left;
   seek(Math.max(0, Math.round(x / sw())));
 }
@@ -311,6 +309,15 @@ export function initArranger() {
   grid.addEventListener('pointerup', onUp);
   grid.addEventListener('pointercancel', onCancel);
   $('lanes').addEventListener('click', onLaneClick);
+  // arrastrar archivos de audio desde el explorador a la línea de tiempo (PC)
+  grid.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+  grid.addEventListener('drop', (e) => {
+    const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('audio/') || /\.(wav|mp3|ogg|m4a|aac|flac|opus|webm)$/i.test(f.name));
+    if (!files.length) return;
+    e.preventDefault();
+    const lane = e.target.closest?.('.lane');
+    emit('importAudio', { files, trackId: lane ? lane.dataset.track : null });
+  });
   $('ruler').addEventListener('click', onRulerClick);
   $('arrZoomIn').onclick = () => zoom(1.3);
   $('arrZoomOut').onclick = () => zoom(1 / 1.3);

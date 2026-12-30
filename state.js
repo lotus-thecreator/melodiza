@@ -4,6 +4,7 @@
 //   'openEditor' {trackId, kind, id|idx}   'openSheet' {trackId, tab}   'openHelp' sección
 import { Engine } from './engine.js';
 import * as S from './storage.js';
+import { MAX_BARS } from './clips.js';
 
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -84,9 +85,9 @@ export function undo() { if (!undos.length) return; redos.push(snap()); restore(
 export function redo() { if (!redos.length) return; undos.push(snap()); restore(redos.pop()); notifyUndo(); }
 export function clearUndo() { undos.length = 0; redos.length = 0; notifyUndo(); }
 
-// Si el contenido pasa del largo del proyecto, el proyecto crece (máx. 64 compases).
+// Si el contenido pasa del largo del proyecto, el proyecto crece (hasta MAX_BARS compases).
 export function growProjectTo(steps) {
-  const bars = Math.min(64, Math.ceil(steps / 16));
+  const bars = Math.min(MAX_BARS, Math.ceil(steps / 16));
   if (bars > ST.project.bars) { ST.project.bars = bars; return true; }
   return false;
 }

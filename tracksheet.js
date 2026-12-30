@@ -48,7 +48,7 @@ function sound(b, t) {
     b.innerHTML = `<p class="muted">Carga un audio (WAV, MP3, OGG…). Aparece como un bloque con su onda en la línea de tiempo y suena tal cual, sin notas. Puedes moverlo, recortarlo, dividirlo y duplicarlo.</p>
       <button type="button" class="btn primary" id="iLoad">${t.sampleName ? 'Cambiar audio' : 'Cargar audio'}</button>
       <p class="muted" id="iSampleName">${t.sampleName ? esc(t.sampleName) : 'Ningún audio cargado'}</p>`;
-    $('iLoad').onclick = () => { const f = $('filePick'); f.accept = 'audio/*'; f.click(); };
+    $('iLoad').onclick = () => { pickTid = t.id; const f = $('filePick'); f.accept = 'audio/*'; f.click(); };
   } else {
     b.innerHTML = `<p class="muted">Pega la URL del <code>index.js</code> de un plugin WAM (instrumento). El servidor del plugin debe permitir CORS.</p>
       <label class="field col">URL del plugin <input type="url" id="iWamUrl" placeholder="https://…/index.js" spellcheck="false" value="${esc(t.wamUrl)}"></label>
@@ -114,24 +114,26 @@ function fx(b, t) {
   });
 }
 
-// Pone el audio recién cargado como bloque de la pista (o ajusta los bloques de audio que ya había).
-function placeAudio(t, buf, fileName) {
-  const full = audioSteps(buf, ST.project.bpm);
-  const audios = t.clips.filter((c) => c.audio);
+// Carga un archivo de audio en una pista de audio: queda como un bloque que suena tal cual.
+async function loadAudioInto(t, file) {
+  const buf = await ST.engine.loadSampleFile(t.id, file);
+  ST.sampleFiles.set(t.id, file); t.sampleName = file.name;
   pushUndo();
-  if (audios.length) {                      // se cambió el archivo: cada bloque vuelve a empezar y se limita a la duración nueva
-    for (const c of audios) { c.off = 0; c.len = Math.min(c.len, full); }
+  const old = t.clips.filter((c) => c.audio);
+  if (old.length) {                         // se cambió el archivo: cada bloque empieza de nuevo y se limita a la duración nueva
+    const full = audioSteps(buf, ST.project.bpm);
+    for (const c of old) { c.off = 0; c.len = Math.min(c.len, full); c.name = file.name.replace(/\.[^.]+$/, ''); }
   } else {
-    t.clips = t.clips.filter((c) => c.audio || c.notes.length);   // quita bloques vacíos de versiones anteriores
-    const c = S.newAudioClip(fileName.replace(/\.[^.]+$/, ''), 0, full);
-    const start = findFreeStart(t, 0, full);
-    if (start < 0) { toast('No hay espacio libre en la línea de tiempo'); return; }
-    c.start = start; c.slot = freeSlot(t);
-    t.clips.push(c); growProjectTo(clipEnd(c));
+    const c = S.addAudioClip(t, buf, ST.project.bpm);
+    if (!c) { toast('No hay espacio libre en la línea de tiempo'); return buf; }
+    growProjectTo(clipEnd(c));
     ST.selTrack = t.id; ST.selClip = c.id;
   }
-  emit('project');
+  emit('project'); changed();
+  return buf;
 }
+
+let pickTid = null;
 
 // ---------- inicio ----------
 export function initSheet() {
@@ -149,15 +151,27 @@ export function initSheet() {
   };
   $('filePick').onchange = async (e) => {
     const file = e.target.files[0]; e.target.value = '';
-    const t = getTrack(tid); if (!file || !t) return;
+    const t = getTrack(pickTid || tid); pickTid = null;
+    if (!file || !t) return;
     try {
-      const buf = await ST.engine.loadSampleFile(t.id, file);
-      ST.sampleFiles.set(t.id, file); t.sampleName = file.name;
-      placeAudio(t, buf, file.name);
-      changed();
+      const buf = await loadAudioInto(t, file);
       const el = $('iSampleName'); if (el) el.textContent = file.name;
-      toast('Audio cargado: ' + (buf.duration).toFixed(1) + ' s');
+      toast('Audio importado: ' + buf.duration.toFixed(1) + ' s');
     } catch (err) { console.warn(err); toast('No se pudo leer el audio: ' + (err.message || 'formato no válido')); }
   };
+  on('pickAudio', ({ trackId }) => { pickTid = trackId; const f = $('filePick'); f.accept = 'audio/*'; f.click(); });
+  // arrastrar y soltar archivos (PC): el primero va a la pista de audio vacía sobre la que sueltas; el resto, a pistas nuevas
+  on('importAudio', async ({ files, trackId }) => {
+    let target = getTrack(trackId);
+    if (!target || target.type !== 'sampler' || ST.engine.buffers.has(target.id)) target = null;
+    for (const file of files) {
+      let t = target; target = null;
+      if (!t) { t = S.newTrack('sampler', ST.project.tracks.length); ST.project.tracks.push(t); }
+      try { await loadAudioInto(t, file); } catch (err) {
+        console.warn(err); ST.project.tracks = ST.project.tracks.filter((x) => x !== t);
+        toast('No se pudo leer ' + file.name); emit('project');
+      }
+    }
+  });
   on('openSheet', openSheet);
 }

@@ -58,7 +58,7 @@ function createSlot(trackId, idx) {
   let c;
   if (t.type === 'sampler') {
     const buf = ST.engine.buffers.get(t.id);
-    if (!buf) { toast('Primero carga un audio: toca el nombre de la pista'); emit('openSheet', { trackId, tab: 'sound' }); return; }
+    if (!buf) { emit('pickAudio', { trackId }); return; }
     c = S.newAudioClip((t.sampleName || 'Audio').replace(/\.[^.]+$/, ''), 0, audioSteps(buf, ST.project.bpm));
   } else { c = S.newClip(t.type, 0, 'Bucle ' + (idx + 1)); c.len = c.pat; }
   // el bucle es un bloque más de la línea de tiempo: se coloca después de los que ya hay

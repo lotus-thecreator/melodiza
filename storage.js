@@ -3,7 +3,7 @@
 //   meta:<id>            -> resumen ligero para la lista (nombre, fecha, miniatura)
 //   sample:<id>:<track>  -> audios cargados (Blob)
 import { defaultFx, mergeFx } from './fx.js';
-import { flatNotes, defaultPat, SLOTS, MAX_BARS, clipEnd, freeSlot } from './clips.js';
+import { flatNotes, defaultPat, SLOTS, MAX_BARS, clipEnd, freeSlot, audioSteps, findFreeStart, songSteps } from './clips.js';
 
 const DB = 'boceto-daw', STORE = 'kv';
 
@@ -59,6 +59,15 @@ export function newAudioClip(name, start, len) {
   return { id: newId(), name, start, pat: 16, len, notes: [], audio: true, off: 0, slot: null };
 }
 
+// Pone el audio de la pista como un bloque (suena tal cual). Devuelve el bloque o null si no hay espacio.
+export function addAudioClip(t, buf, bpm) {
+  const len = audioSteps(buf, bpm), start = findFreeStart(t, 0, len);
+  if (start < 0) return null;
+  const c = newAudioClip((t.sampleName || 'Audio').replace(/\.[^.]+$/, ''), start, len);
+  c.slot = freeSlot(t); t.clips.push(c);
+  return c;
+}
+
 // kind: 'audio' | 'drums' | 'midi' | 'wam' | 'empty'
 export function newProject(kind = 'empty', name = 'Mi proyecto') {
   const p = { name, bpm: 120, bars: 4, tracks: [] };
@@ -111,6 +120,7 @@ export function ensureShape(p) {
       }
     }
     delete t.notes;
+    if (t.type === 'sampler') t.clips = t.clips.filter((c) => c.audio);   // una pista de audio solo tiene bloques de audio
     for (const c of t.clips) {
       c.pat = c.pat || 16; c.len = c.len || c.pat; c.start = c.start || 0; c.notes = c.notes || [];
     }
@@ -138,6 +148,7 @@ export function ensureShape(p) {
       if (c.slot === undefined) c.slot = freeSlot(t);
     }
   }
+  p.bars = Math.min(MAX_BARS, Math.max(p.bars, Math.ceil(songSteps(p) / 16)));
   return p;
 }
 

@@ -119,3 +119,5 @@
 .edselbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .edselbar[hidden] { display: none; }
 #edSel[aria-pressed="true"] { outline: 0; }
+
+.importbtn { position: sticky; left: 12px; display: block; margin: 18px 12px; height: 42px; padding: 0 16px; border-radius: 12px; border: 1px dashed var(--accent); background: transparent; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
