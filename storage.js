@@ -1,4 +1,4 @@
-// Guardado local (IndexedDB): varios proyectos + archivos de proyecto (.boceto.json).
+// Guardado local (IndexedDB): varios proyectos + archivos de proyecto (.melodiza.json).
 //   proj:<id>            -> proyecto completo
 //   meta:<id>            -> resumen ligero para la lista (nombre, fecha, miniatura)
 //   sample:<id>:<track>  -> audios cargados (Blob)
@@ -55,7 +55,7 @@ export function newClip(type, start = 0, label = 'Bloque') {
 }
 
 // kind: 'audio' | 'drums' | 'midi' | 'wam' | 'empty'
-export function newProject(kind = 'empty', name = 'Mi boceto') {
+export function newProject(kind = 'empty', name = 'Mi proyecto') {
   const p = { name, bpm: 120, bars: 4, tracks: [] };
   const add = (type) => {
     const t = newTrack(type, p.tracks.length);
@@ -217,12 +217,12 @@ const blobToDataUrl = (b) => new Promise((res, rej) => {
 export async function projectToFileBlob(project, sampleFiles) {
   const samples = {};
   for (const [id, blob] of sampleFiles) samples[id] = await blobToDataUrl(blob);
-  return new Blob([JSON.stringify({ format: 'boceto-daw', version: 2, project, samples })], { type: 'application/json' });
+  return new Blob([JSON.stringify({ format: 'melodiza', version: 2, project, samples })], { type: 'application/json' });
 }
 
 export async function projectFromFile(file) {
   const data = JSON.parse(await file.text());
-  if (data.format !== 'boceto-daw' || !data.project || !Array.isArray(data.project.tracks)) throw new Error('No es un proyecto de Boceto');
+  if (!['melodiza', 'boceto-daw'].includes(data.format) || !data.project || !Array.isArray(data.project.tracks)) throw new Error('No es un proyecto de Melodiza');
   ensureShape(data.project);
   const samples = new Map();
   for (const [id, url] of Object.entries(data.samples || {})) samples.set(id, await (await fetch(url)).blob());

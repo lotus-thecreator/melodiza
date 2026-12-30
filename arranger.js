@@ -76,7 +76,7 @@ function placeHead(step) {
 
 function updateBar() {
   const c = selectedClip(), t = getTrack(ST.selTrack);
-  $('arrEdit').hidden = $('arrDup').hidden = $('arrDel').hidden = !c;
+  $('arrEdit').hidden = $('arrSplit').hidden = $('arrDup').hidden = $('arrDel').hidden = !c;
   $('arrNew').hidden = $('arrSheet').hidden = !!c || !t;
   $('arrSnap').textContent = '🧲 ' + SNAPS[snapIdx].label;
 }
@@ -123,6 +123,35 @@ export function duplicateSelectedClip() {
   growProjectTo(clipEnd(copy));
   select(t.id, copy.id);
   emit('project'); changed();
+}
+
+// Divide el bloque seleccionado en dos. Corta en el cursor si está dentro del bloque;
+// si no, por la mitad (ajustada a la cuadrícula). El sonido no cambia.
+export function splitSelectedClip() {
+  const t = getTrack(ST.selTrack), c = selectedClip();
+  if (!t || !c) return toast('Toca un bloque para dividirlo');
+  const head = ST.engine.playing ? ST.lastStep : ST.resumeStep;
+  const end = clipEnd(c);
+  let x = head > c.start && head < end ? head : -1;
+  if (x < 0) {
+    const step = SNAPS[snapIdx].steps;
+    x = c.start + Math.round(c.len / 2 / step) * step;
+    if (x <= c.start || x >= end) x = c.start + Math.floor(c.len / 2);
+  }
+  if (x <= c.start || x >= end) return toast('El bloque es muy corto para dividirlo');
+  pushUndo();
+  const p0 = (x - c.start) % c.pat;
+  const right = deepCopy(c); right.id = S.newId(); right.start = x; right.len = end - x;
+  right.name = c.name;
+  if (p0) right.notes = right.notes.map((n) => {
+    const t2 = n.t >= p0 ? n.t - p0 : n.t - p0 + c.pat;
+    return { ...n, t: t2, d: Math.min(n.d, c.pat - t2) };
+  });
+  c.len = x - c.start;
+  t.clips.push(right);
+  select(t.id, right.id);
+  emit('project'); changed();
+  toast('Bloque dividido en el compás ' + (Math.floor(x / 16) + 1) + (x % 16 ? '.' + (x % 16 + 1) : ''));
 }
 
 export function editSelectedClip() {
@@ -276,6 +305,7 @@ export function initArranger() {
   $('arrZoomOut').onclick = () => zoom(1 / 1.3);
   $('arrSnap').onclick = () => { snapIdx = (snapIdx + 1) % SNAPS.length; updateBar(); toast('Ajuste: ' + SNAPS[snapIdx].label); };
   $('arrEdit').onclick = editSelectedClip;
+  $('arrSplit').onclick = splitSelectedClip;
   $('arrDup').onclick = duplicateSelectedClip;
   $('arrDel').onclick = deleteSelectedClip;
   $('arrNew').onclick = () => {

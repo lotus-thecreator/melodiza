@@ -115,3 +115,7 @@
 @media (min-width: 800px) { .arrgrid { --hw: 132px; } .transport { padding: 8px 14px; } }
 
 .btn:focus:not(:focus-visible), .segbtn:focus:not(:focus-visible) { outline: none; }
+
+.edselbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.edselbar[hidden] { display: none; }
+#edSel[aria-pressed="true"] { outline: 0; }

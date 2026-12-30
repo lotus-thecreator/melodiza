@@ -1,16 +1,19 @@
-# Boceto · DAW minimalista en el navegador
+# Melodiza
 
-Un DAW sencillo para anotar ideas musicales: sin anuncios, sin suscripciones, sin instalar nada.
-Funciona en computadora y teléfono. Es un sitio estático (HTML + JavaScript), sin build.
+Un DAW minimalista en el navegador para anotar ideas musicales: sin anuncios, sin suscripciones y sin instalar nada. Funciona en computadora y teléfono.
 
 ## Qué incluye
 
-- **Tus proyectos**: pantalla de inicio con tarjetas, y un menú *Nuevo proyecto* (Audio, Batería, MIDI, Plugin WAM o Vacío).
-- **Línea de tiempo** (estilo BandLab): un carril por pista con **bloques** que se mueven, se alargan (el patrón se repite en bucle), se duplican y se eliminan. Ajuste al compás, a la negra o al paso, y zoom.
-- **Editor emergente** al abrir un bloque: piano roll o loop de batería. Notas que se **mueven y se alargan/acortan**; en teléfono, 1 dedo dibuja y **2 dedos desplazan y hacen zoom**.
-- **Bucles** (estilo Ableton): cuadrícula de pistas × filas; los bucles se lanzan al siguiente compás y se repiten. Se pueden copiar a la línea de tiempo.
-- **Efectos por pista**: EQ de 3 bandas, Compresor y Reverb (también suenan en el WAV exportado).
-- **Ayuda (?)** con una pestaña para teléfono y otra para computadora, y deshacer/rehacer.
-- Pistas con **sintetizador**, **batería sintetizada**, **sampler** (tu propio audio) y **plugins WAM**.
-- Guardado automático de cada proyecto en el navegador, y proyectos como archivo (`.boceto.json`, incluye tus samples).
-- Exportar a **WAV** y a **MIDI**. Instalable como app (PWA) y abre sin internet.
+- **Tus proyectos**: pantalla de inicio con tarjetas y menú *Nuevo proyecto* (Audio, Batería, MIDI, Plugin WAM o Vacío). Renombrar, duplicar, exportar, eliminar e importar.
+- **Línea de tiempo**: un carril por pista con bloques que se mueven, se alargan (el patrón se repite en bucle), se duplican, se **dividen** y se eliminan. Ajuste al compás, la negra o el paso, y zoom.
+- **Editor emergente**: piano roll o loop de batería. Las notas se mueven y se alargan; hay **selección múltiple** (marquesina o toques) para mover, alargar, duplicar y borrar varias a la vez. En teléfono, 1 dedo dibuja y 2 dedos desplazan y hacen zoom.
+- **Bucles** (estilo Ableton): los bucles se lanzan al siguiente compás y se pueden copiar a la línea de tiempo.
+- **Efectos por pista**: EQ de 3 bandas, compresor y reverb.
+- **Instrumentos**: sintetizador, batería, sampler (tu propio audio) y plugins WAM del navegador.
+- **Exportar** a WAV y MIDI; los proyectos también se guardan como archivo (`.melodiza.json`, con tus samples).
+- Guardado automático en el navegador, deshacer/rehacer y ayuda (?) con pestañas para teléfono y computadora.
+- Instalable como app (PWA) y funciona sin conexión.
+
+## Próximamente
+
+Automatización de volumen, grabar con teclado MIDI y cuentas para guardar proyectos en la nube.

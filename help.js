@@ -5,7 +5,8 @@ const S = (id, title, rows) => ({ id, title, rows });
 
 const PHONE = [
   S('timeline', 'Línea de tiempo', [
-    ['1 toque en un bloque', 'Lo selecciona. Abajo aparecen sus botones: Editar, Duplicar y Eliminar.'],
+    ['1 toque en un bloque', 'Lo selecciona. Abajo aparecen sus botones: Editar, Dividir, Duplicar y Eliminar.'],
+    ['✂ Dividir', 'Corta el bloque seleccionado en dos. Corta donde está el cursor de reproducción (toca la regla para ponerlo); si el cursor no está dentro del bloque, lo corta por la mitad. El sonido no cambia.'],
     ['2 toques seguidos en un bloque', 'Abre el editor de notas o de batería.'],
     ['Arrastrar un bloque (1 dedo)', 'Lo mueve. Se pega al compás; cambia el imán 🧲 de abajo a Negra o Paso para más precisión. Si lo arrastras a otra pista del mismo tipo, se cambia de pista.'],
     ['Arrastrar el borde derecho', 'Alarga o acorta el bloque. Al alargar, el patrón se repite (loop).'],
@@ -23,6 +24,8 @@ const PHONE = [
     ['1 toque sobre una nota', 'La borra. Si fue sin querer, toca ↶ para deshacer.'],
     ['2 dedos arrastrando', 'Mueve la vista arriba, abajo y a los lados (con 1 dedo la cuadrícula no se desplaza porque ahí dibujas).'],
     ['2 dedos separándose o juntándose', 'Zoom horizontal. También sirven los botones − y +.'],
+    ['⬚ Selección', 'Activa el modo selección. Toca notas para sumarlas o quitarlas; arrastra en un espacio vacío para encerrar varias con un recuadro; toca un espacio vacío para limpiar.'],
+    ['Con notas seleccionadas', 'Arrastra una para mover todas juntas (tiempo y tono) o arrastra su extremo derecho para alargarlas juntas. Abajo: Todo, Duplicar (las copia justo después) y Borrar.'],
     ['Tocar una tecla de la izquierda', 'Suena esa nota.'],
     ['Compases', 'Cambia el largo del patrón: 1, 2, 4 u 8 compases.'],
     ['⋯', 'Renombrar, repetir el patrón al doble, borrar notas o eliminar el bloque.'],
@@ -48,7 +51,8 @@ const PHONE = [
 
 const PC = [
   S('timeline', 'Línea de tiempo', [
-    ['Clic en un bloque', 'Lo selecciona; abajo aparecen Editar, Duplicar y Eliminar.'],
+    ['Clic en un bloque', 'Lo selecciona; abajo aparecen Editar, Dividir, Duplicar y Eliminar.'],
+    ['S  (o botón ✂ Dividir)', 'Divide el bloque seleccionado donde está el cursor de reproducción (clic en la regla para ponerlo); si no está dentro del bloque, lo divide por la mitad.'],
     ['Doble clic en un bloque', 'Abre el editor de notas o de batería.'],
     ['Arrastrar un bloque', 'Lo mueve (a otra pista del mismo tipo también). Se pega al compás; el imán 🧲 cambia el ajuste.'],
     ['Arrastrar el borde derecho', 'Alarga o acorta; al alargar, el patrón se repite (loop).'],
@@ -67,6 +71,9 @@ const PC = [
     ['Arrastrar el extremo derecho de una nota', 'La alarga o la acorta (la parte derecha, con la rayita oscura).'],
     ['Arrastrar el cuerpo de una nota', 'La mueve en tiempo y en tono.'],
     ['Clic sobre una nota o clic derecho', 'La borra (Ctrl + Z la recupera).'],
+    ['Shift + clic, o botón ⬚ Selección', 'Selecciona notas: clic suma o quita una; arrastrar en vacío dibuja un recuadro (con Shift suma a lo ya elegido).'],
+    ['Arrastrar una nota elegida', 'Mueve todas las elegidas; su extremo derecho las alarga juntas.'],
+    ['Ctrl + A · Ctrl + D · Supr', 'Elegir todas · duplicar las elegidas · borrarlas.'],
     ['Ctrl + rueda', 'Zoom horizontal. También los botones − y +.'],
     ['Rueda / Shift + rueda', 'Desplaza arriba-abajo / a los lados.'],
     ['Clic en una tecla de la izquierda', 'Suena esa nota.'],

@@ -1,6 +1,6 @@
 {
-  "name": "Boceto · DAW minimalista",
-  "short_name": "Boceto",
+  "name": "Melodiza · DAW minimalista",
+  "short_name": "Melodiza",
   "description": "Un DAW simple en el navegador, sin anuncios ni suscripciones.",
   "start_url": "./",
   "scope": "./",

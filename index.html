@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#111418">
-<title>Boceto · DAW minimalista</title>
+<title>Melodiza · DAW minimalista</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -17,7 +17,7 @@
   <header class="homebar">
     <div class="brand">
       <svg viewBox="0 0 512 512" width="28" height="28" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#1a1f26"/><g fill="#5ee0b0"><rect x="96" y="288" width="96" height="48" rx="12"/><rect x="224" y="208" width="128" height="48" rx="12"/><rect x="288" y="304" width="96" height="48" rx="12"/><rect x="128" y="160" width="64" height="48" rx="12" opacity=".6"/></g></svg>
-      <span>Boceto</span>
+      <span>Melodiza</span>
     </div>
     <span class="spacer"></span>
     <button id="importBtn" class="btn small">Importar</button>
@@ -74,6 +74,7 @@
       <button id="arrZoomIn" class="btn small" aria-label="Acercar">+</button>
       <span class="spacer"></span>
       <button id="arrEdit" class="btn small primary" hidden>✏ <span class="lbl">Editar</span></button>
+      <button id="arrSplit" class="btn small" hidden aria-label="Dividir">✂ <span class="lbl">Dividir</span></button>
       <button id="arrDup" class="btn small" hidden aria-label="Duplicar">⧉ <span class="lbl">Duplicar</span></button>
       <button id="arrDel" class="btn small danger" hidden aria-label="Eliminar">🗑 <span class="lbl">Eliminar</span></button>
       <button id="arrNew" class="btn small primary" hidden>＋ <span class="lbl">Bloque</span></button>
@@ -111,10 +112,18 @@
           <option value="16">1</option>
         </select>
       </label>
+      <button id="edSel" class="btn small" aria-pressed="false" aria-label="Selección múltiple">⬚ <span class="lbl">Selección</span></button>
       <button id="edZoomOut" class="btn small" aria-label="Alejar">−</button>
       <button id="edZoomIn" class="btn small" aria-label="Acercar">+</button>
       <span class="spacer"></span>
       <button id="edMore" class="btn small" aria-label="Más opciones">⋯</button>
+    </div>
+    <div class="edselbar" id="edSelBar" hidden>
+      <span id="edSelCount" class="muted">0 notas</span>
+      <span class="spacer"></span>
+      <button id="edSelAll" class="btn small">Todo</button>
+      <button id="edSelDup" class="btn small" disabled>⧉ Duplicar</button>
+      <button id="edSelDel" class="btn small danger" disabled>🗑 Borrar</button>
     </div>
     <main class="roll" id="roll">
       <div class="rollgrid" id="rollgrid">
@@ -213,7 +222,7 @@
 <dialog id="newDlg">
   <form method="dialog" class="sheet">
     <h2>Nuevo proyecto</h2>
-    <label class="field col">Nombre <input id="newName" type="text" maxlength="60" placeholder="Mi boceto"></label>
+    <label class="field col">Nombre <input id="newName" type="text" maxlength="60" placeholder="Mi proyecto"></label>
     <p class="muted">¿Con qué quieres empezar?</p>
     <div class="opts">
       <button type="button" class="opt" data-kind="audio"><span class="oi">🎧</span><span><b>Audio</b><small>Carga tu propio audio o sample</small></span></button>

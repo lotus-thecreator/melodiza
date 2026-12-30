@@ -70,12 +70,12 @@ function open(id, kind) { location.hash = `#/p/${id}` + (kind ? `?new=${kind}` :
 
 function openNewDialog() {
   $('newName').value = '';
-  $('newName').placeholder = `Mi boceto ${projects.length + 1}`;
+  $('newName').placeholder = `Mi proyecto ${projects.length + 1}`;
   $('newDlg').showModal();
 }
 
 async function create(kind) {
-  const name = $('newName').value.trim() || `Mi boceto ${projects.length + 1}`;
+  const name = $('newName').value.trim() || `Mi proyecto ${projects.length + 1}`;
   const id = S.newPid();
   await S.saveProject(id, S.newProject(kind, name), new Map());
   $('newDlg').close();
@@ -135,7 +135,7 @@ export function initHome() {
     const blob = await S.projectToFileBlob(rec.project, rec.samples);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${rec.project.name.replace(/[^\w\- ]+/g, '') || 'proyecto'}.boceto.json`;
+    a.download = `${rec.project.name.replace(/[^\w\- ]+/g, '') || 'proyecto'}.melodiza.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
