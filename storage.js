@@ -3,7 +3,7 @@
 //   meta:<id>            -> resumen ligero para la lista (nombre, fecha, miniatura)
 //   sample:<id>:<track>  -> audios cargados (Blob)
 import { defaultFx, mergeFx } from './fx.js';
-import { flatNotes, defaultPat, SLOTS } from './clips.js';
+import { flatNotes, defaultPat, SLOTS, MAX_BARS, clipEnd, freeSlot } from './clips.js';
 
 const DB = 'boceto-daw', STORE = 'kv';
 
@@ -41,7 +41,7 @@ export function newTrack(type, index) {
     id: newId(), type, name: `${names[type]} ${index + 1}`,
     color: COLORS[index % COLORS.length],
     vol: 0.8, pan: 0, mute: false, solo: false,
-    clips: [], slots: Array(SLOTS).fill(null),
+    clips: [],
     fx: defaultFx(),
     synth: { wave: 'sawtooth', cutoff: 6000, attack: 0.01, release: 0.2 },
     root: 60, sampleName: '', wamUrl: '',
@@ -51,7 +51,12 @@ export function newTrack(type, index) {
 // Bloque nuevo. En la línea de tiempo usa start/len; en los bucles solo importa el patrón.
 export function newClip(type, start = 0, label = 'Bloque') {
   const pat = defaultPat(type);
-  return { id: newId(), name: label, start, pat, len: Math.max(pat, 32), notes: [] };
+  return { id: newId(), name: label, start, pat, len: Math.max(pat, 32), notes: [], slot: null };
+}
+
+// Bloque de audio: suena el archivo de la pista tal cual (sin notas).
+export function newAudioClip(name, start, len) {
+  return { id: newId(), name, start, pat: 16, len, notes: [], audio: true, off: 0, slot: null };
 }
 
 // kind: 'audio' | 'drums' | 'midi' | 'wam' | 'empty'
@@ -59,7 +64,7 @@ export function newProject(kind = 'empty', name = 'Mi proyecto') {
   const p = { name, bpm: 120, bars: 4, tracks: [] };
   const add = (type) => {
     const t = newTrack(type, p.tracks.length);
-    t.clips.push(newClip(type, 0, 'Bloque 1'));
+    if (type !== 'sampler') { const c = newClip(type, 0, 'Bloque 1'); c.slot = 0; t.clips.push(c); }
     p.tracks.push(t);
   };
   if (kind === 'audio') add('sampler');
@@ -89,11 +94,8 @@ export function makeDemo() {
   for (let s = 0; s < 32; s++) arp.push({ t: s, d: 1, p: [57, 60, 64, 69][s % 4] + (s >= 16 ? -5 : 0), v: 0.6 });
   dr.clips.push({ id: newId(), name: 'Ritmo', start: 0, pat: 16, len: 64, notes: beat(false) });
   sy.clips.push({ id: newId(), name: 'Acordes', start: 0, pat: 64, len: 64, notes: chordNotes });
-  dr.slots[0] = { id: newId(), name: 'Ritmo', start: 0, pat: 16, len: 16, notes: beat(false) };
-  dr.slots[1] = { id: newId(), name: 'Con fill', start: 0, pat: 16, len: 16, notes: beat(true) };
-  sy.slots[0] = { id: newId(), name: 'Acordes', start: 0, pat: 64, len: 64, notes: chordNotes };
-  sy.slots[1] = { id: newId(), name: 'Arpegio', start: 0, pat: 32, len: 32, notes: arp };
-  return p;
+  void arp;
+  return ensureShape(p);
 }
 
 // Lleva proyectos de versiones anteriores (notas sueltas por pista) al formato de bloques. Es idempotente.
@@ -109,10 +111,31 @@ export function ensureShape(p) {
       }
     }
     delete t.notes;
-    if (!Array.isArray(t.slots)) t.slots = [];
-    while (t.slots.length < SLOTS) t.slots.push(null);
-    for (const c of [...t.clips, ...t.slots.filter(Boolean)]) {
+    for (const c of t.clips) {
       c.pat = c.pat || 16; c.len = c.len || c.pat; c.start = c.start || 0; c.notes = c.notes || [];
+    }
+    // Versión anterior: los bucles eran una lista aparte. Ahora son los mismos bloques (con una fila asignada).
+    const old = Array.isArray(t.slots) ? t.slots : [];
+    delete t.slots;
+    old.forEach((c, i) => {
+      if (!c) return;
+      c.pat = c.pat || 16; c.notes = c.notes || []; c.len = c.pat;
+      const sig = JSON.stringify([c.pat, c.notes]);
+      const twin = t.clips.find((x) => x.slot == null && !x.audio && JSON.stringify([x.pat, x.notes]) === sig);
+      if (twin) { twin.slot = i; return; }
+      const end = t.clips.reduce((m, x) => Math.max(m, clipEnd(x)), 0);
+      c.start = Math.ceil(end / 16) * 16; c.slot = i;
+      if (c.start + c.len > MAX_BARS * 16) return;
+      t.clips.push(c); p.bars = Math.max(p.bars, Math.ceil((c.start + c.len) / 16));
+    });
+    // filas únicas (0-7) y asignación automática a los bloques que aún no tienen
+    const seen = new Set();
+    for (const c of t.clips) {
+      if (c.slot != null && (c.slot < 0 || c.slot >= SLOTS || seen.has(c.slot))) c.slot = null;
+      if (c.slot != null) seen.add(c.slot);
+    }
+    for (const c of [...t.clips].sort((a, b) => a.start - b.start)) {
+      if (c.slot === undefined) c.slot = freeSlot(t);
     }
   }
   return p;

@@ -1,13 +1,13 @@
 // Estudio: une la línea de tiempo, los bucles, el editor emergente, la hoja de pista y la ayuda.
-import { ST, $, on, emit, getTrack, selectedTrack, changed, flush, markClean, undo, redo, clearUndo, toast } from './state.js';
+import { ST, $, on, emit, getTrack, selectedTrack, changed, flush, markClean, undo, redo, clearUndo, toast, seek } from './state.js';
 import * as S from './storage.js';
 import { renderWav, projectToMidi, download } from './export.js';
-import { initArranger, render as renderArr, deleteSelectedClip, duplicateSelectedClip } from './arranger.js';
+import { initArranger, render as renderArr, deleteSelectedClip, duplicateSelectedClip, splitSelectedClip } from './arranger.js';
 import { initSession, render as renderSession, refreshStates } from './session.js';
 import { initEditor, openEditor } from './editor.js';
 import { initSheet } from './tracksheet.js';
 import { initHelp } from './help.js';
-import { clipEnd } from './clips.js';
+import { clipEnd, freeSlot } from './clips.js';
 
 const safeName = () => ST.project.name.replace(/[^\w\- ]+/g, '').trim() || 'proyecto';
 
@@ -46,12 +46,12 @@ function setMode(m) {
 async function editorPlay(tg) {
   const E = ST.engine, track = tg && getTrack(tg.trackId);
   if (!track) return;
-  if (tg.kind === 'slot') {
-    if (ST.mode !== 'session') setMode('session');
+  const clip = track.clips.find((c) => c.id === tg.id);
+  if (ST.mode === 'session') {
+    if (!clip || clip.slot == null) return toast('Este bloque no tiene fila en Bucles (máximo 8 por pista)');
     E.ensure(); await prepareWam();
-    E.toggleSlot(ST.project, track, tg.idx);
+    E.toggleSlot(ST.project, track, clip.slot);
   } else {
-    const clip = track.clips.find((c) => c.id === tg.id);
     if (E.playing) { E.stop(); updatePlay(); return; }
     if (ST.mode !== 'arr') setMode('arr');
     E.ensure(); await prepareWam();
@@ -64,7 +64,7 @@ async function editorPlay(tg) {
 // ---------- pistas ----------
 function addTrack(type) {
   const t = S.newTrack(type, ST.project.tracks.length);
-  t.clips.push(S.newClip(type, 0, 'Bloque 1'));
+  if (type !== 'sampler') { const c = S.newClip(type, 0, 'Bloque 1'); c.slot = freeSlot(t); t.clips.push(c); }
   ST.project.tracks.push(t);
   ST.selTrack = t.id; ST.selClip = null;
   clearUndo();
@@ -139,14 +139,14 @@ export function initStudio() {
     $('projName').value = ST.project.name; $('sdkUrl').value = ST.engine.sdkUrl; $('barsInput').value = ST.project.bars;
     $('menuMsg').textContent = ''; $('menu').showModal();
   };
-  $('projName').oninput = (e) => { ST.project.name = e.target.value || 'Mi boceto'; changed(); };
+  $('projName').oninput = (e) => { ST.project.name = e.target.value || 'Mi proyecto'; changed(); };
   $('barsInput').onchange = (e) => {
     const need = Math.max(1, ...ST.project.tracks.flatMap((t) => t.clips.map((c) => Math.ceil(clipEnd(c) / 16))));
     ST.project.bars = Math.max(need, Math.min(64, +e.target.value || 4));
     e.target.value = ST.project.bars; emit('project'); changed();
   };
   $('sdkUrl').onchange = (e) => { ST.engine.sdkUrl = e.target.value.trim(); localStorage.setItem('wamSdkUrl', ST.engine.sdkUrl); ST.engine.wamHostPromise = null; };
-  $('saveFileBtn').onclick = async () => download(await S.projectToFileBlob(ST.project, ST.sampleFiles), `${safeName()}.boceto.json`);
+  $('saveFileBtn').onclick = async () => download(await S.projectToFileBlob(ST.project, ST.sampleFiles), `${safeName()}.melodiza.json`);
   $('wavBtn').onclick = async () => {
     $('menuMsg').textContent = 'Renderizando…';
     try {
@@ -163,19 +163,35 @@ export function initStudio() {
   on('undo', (u, r) => { $('undoBtn').disabled = !u; $('redoBtn').disabled = !r; });
   on('step', (s) => { if (s < 0) updatePlay(); });
 
-  // atajos de computadora
+  // atajos de computadora (funcionan aunque el último clic haya sido en un botón)
+  const rewind = () => {
+    if (ST.mode === 'arr') { seek(0); $('arrScroll').scrollLeft = 0; }
+    else stopAll();
+  };
   document.addEventListener('keydown', (e) => {
-    if ($('studio').hidden) return;
+    if ($('studio').hidden || e.altKey || e.repeat && e.code !== 'Backspace' && e.code !== 'Delete') return;
     const tag = e.target.tagName, mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-    if (/INPUT|SELECT|TEXTAREA/.test(tag)) return;
-    if (/BUTTON|^A$/.test(tag) && !mod) return;
+    if (/INPUT|SELECT|TEXTAREA/.test(tag) || e.target.isContentEditable) return;
     const modal = document.querySelector('dialog[open]');
-    if (e.code === 'Space') { e.preventDefault(); togglePlay(); return; }
-    if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
-    if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+    if (modal && modal.id !== 'editor') return;          // en ventanas de ajustes las teclas son de la ventana
+    const run = (fn) => {
+      e.preventDefault();
+      const a = document.activeElement;
+      if (a && /BUTTON|^A$/.test(a.tagName)) a.blur();   // evita que Espacio/Enter "pulsen" el último botón
+      fn();
+    };
+    if (e.code === 'Space' && !mod) return run(togglePlay);
+    if (!mod && (k === 'enter' || k === 'home' || k === 'w')) return run(rewind);   // volver al inicio
+    if (mod && k === 'z') return run(e.shiftKey ? redo : undo);
+    if (mod && k === 'y') return run(redo);
     if (modal || ST.mode !== 'arr') return;
-    if (mod && k === 'd') { e.preventDefault(); duplicateSelectedClip(); return; }
-    if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSelectedClip(); }
+    if (mod && k === 'd') return run(duplicateSelectedClip);
+    if (!mod && k === 's') return run(splitSelectedClip);
+    if (k === 'delete' || k === 'backspace') return run(deleteSelectedClip);
+  });
+  // Espacio sobre un botón no debe activarlo al soltar la tecla
+  document.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' && !$('studio').hidden && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && (!document.querySelector('dialog[open]') || document.querySelector('dialog[open]').id === 'editor')) e.preventDefault();
   });
 
   // en el teléfono la pestaña puede cerrarse sin avisar: guardar al ocultarse

@@ -31,11 +31,11 @@ ST.engine.onStep = (s) => { if (s >= 0) ST.lastStep = s; emit('step', s); };
 export const getTrack = (id) => ST.project.tracks.find((t) => t.id === id) || null;
 export const selectedTrack = () => getTrack(ST.selTrack);
 
-// {trackId, kind:'clip'|'slot', id|idx} -> {track, clip}
+// {trackId, kind:'clip', id} -> {track, clip}
 export function resolve(tg) {
   const track = tg && getTrack(tg.trackId);
   if (!track) return null;
-  const clip = tg.kind === 'slot' ? track.slots[tg.idx] : track.clips.find((c) => c.id === tg.id);
+  const clip = track.clips.find((c) => c.id === tg.id);
   return clip ? { track, clip } : null;
 }
 
@@ -66,12 +66,12 @@ export function markClean() { dirty = false; clearTimeout(saveTimer); }
 const undos = [], redos = [];
 const snap = () => JSON.stringify({
   bars: ST.project.bars,
-  t: ST.project.tracks.map((t) => ({ id: t.id, clips: t.clips, slots: t.slots })),
+  t: ST.project.tracks.map((t) => ({ id: t.id, clips: t.clips })),
 });
 function restore(s) {
   const o = JSON.parse(s);
   ST.project.bars = o.bars;
-  for (const x of o.t) { const t = getTrack(x.id); if (t) { t.clips = x.clips; t.slots = x.slots; } }
+  for (const x of o.t) { const t = getTrack(x.id); if (t) t.clips = x.clips; }
   emit('project'); changed();
 }
 const notifyUndo = () => emit('undo', undos.length, redos.length);

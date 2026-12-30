@@ -15,6 +15,8 @@ const PHONE = [
     ['Tocar la regla de arriba', 'Pone el cursor de reproducción en ese punto.'],
     ['Botones − y +', 'Acercan o alejan la línea de tiempo. El «+» de la regla agrega 4 compases.'],
     ['Tocar el nombre de una pista', 'Abre sus ajustes: sonido, volumen, paneo y efectos.'],
+    ['Pista de audio', 'Toca su nombre → Cargar audio. El audio aparece como un bloque con su onda y suena tal cual (sin notas). Se puede mover, recortar con el borde derecho, dividir y duplicar.'],
+    ['Bucles y línea de tiempo', 'Son los mismos bloques: lo que dibujas en una vista aparece en la otra (hasta 8 bloques por pista tienen fila en Bucles).'],
   ]),
   S('editor', 'Editor de notas (piano roll)', [
     ['1 toque en un espacio vacío', 'Pone una nota con el largo elegido en «Largo».'],
@@ -61,9 +63,13 @@ const PC = [
     ['Rueda del mouse / Shift + rueda', 'Desplaza vertical / horizontal.'],
     ['Supr o Retroceso', 'Elimina el bloque seleccionado.'],
     ['Ctrl + D', 'Duplica el bloque seleccionado.'],
-    ['Espacio', 'Reproducir / pausa.'],
+    ['Espacio', 'Reproducir / pausa (se queda donde estaba).'],
+    ['Enter · Inicio · W', 'Regresa al inicio de la canción.'],
+    ['S', 'Divide el bloque seleccionado.'],
     ['Ctrl + Z · Ctrl + Y', 'Deshacer · rehacer (también Ctrl + Mayús + Z).'],
     ['Clic en el nombre de una pista', 'Abre sus ajustes: sonido, volumen, paneo y efectos.'],
+    ['Pista de audio', 'Clic en su nombre → Cargar audio. Aparece como un bloque con su onda y suena tal cual (sin notas); se mueve, se recorta, se divide (S) y se duplica.'],
+    ['Bucles y línea de tiempo', 'Son los mismos bloques: lo que dibujas en una vista aparece en la otra (hasta 8 bloques por pista tienen fila en Bucles).'],
   ]),
   S('editor', 'Editor de notas (piano roll)', [
     ['Clic en un espacio vacío', 'Pone una nota con el largo elegido en «Largo».'],

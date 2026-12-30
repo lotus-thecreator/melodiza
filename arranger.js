@@ -1,7 +1,7 @@
 // Línea de tiempo (estilo BandLab): un carril por pista con bloques que se mueven, se alargan y se repiten.
 import { ST, $, esc, on, emit, getTrack, changed, pushUndo, growProjectTo, seek, toast, fmtTime } from './state.js';
 import * as S from './storage.js';
-import { isFree, findFreeStart, deepCopy, clipEnd, MAX_BARS } from './clips.js';
+import { isFree, findFreeStart, deepCopy, clipEnd, MAX_BARS, freeSlot, audioSteps } from './clips.js';
 import { drawThumb } from './thumb.js';
 import { fxActive } from './fx.js';
 
@@ -51,7 +51,7 @@ export function render() {
       </div>
       <div class="lanebody" style="width:${bodyW}px"></div>`;
     const body = lane.querySelector('.lanebody');
-    if (!t.clips.length) body.innerHTML = '<span class="lanehint">Toca dos veces para crear un bloque</span>';
+    if (!t.clips.length) body.innerHTML = `<span class="lanehint">${t.type === 'sampler' ? 'Toca el nombre de la pista y carga un audio' : 'Toca dos veces para crear un bloque'}</span>`;
     for (const c of t.clips) body.appendChild(clipEl(t, c));
     lanes.appendChild(lane);
   }
@@ -61,7 +61,7 @@ export function render() {
 
 function clipEl(track, c) {
   const el = document.createElement('div');
-  el.className = 'clip' + (c.id === ST.selClip ? ' sel' : '');
+  el.className = 'clip' + (c.audio ? ' audio' : '') + (c.id === ST.selClip ? ' sel' : '');
   el.dataset.id = c.id; el.dataset.track = track.id;
   el.style.left = c.start * sw() + 'px'; el.style.width = c.len * sw() + 'px';
   el.innerHTML = `<canvas class="cthumb"></canvas><span class="cname">${esc(c.name)}</span><span class="chandle" aria-label="Alargar"></span>`;
@@ -76,7 +76,8 @@ function placeHead(step) {
 
 function updateBar() {
   const c = selectedClip(), t = getTrack(ST.selTrack);
-  $('arrEdit').hidden = $('arrSplit').hidden = $('arrDup').hidden = $('arrDel').hidden = !c;
+  $('arrEdit').hidden = !c || !!c.audio;
+  $('arrSplit').hidden = $('arrDup').hidden = $('arrDel').hidden = !c;
   $('arrNew').hidden = $('arrSheet').hidden = !!c || !t;
   $('arrSnap').textContent = '🧲 ' + SNAPS[snapIdx].label;
 }
@@ -91,11 +92,16 @@ function select(trackId, clipId) {
 
 // ---------- acciones sobre bloques ----------
 export function addClip(track, wantStart, label) {
-  const c = S.newClip(track.type, 0, label || `Bloque ${track.clips.length + 1}`);
+  let c;
+  if (track.type === 'sampler') {                 // pista de audio: el bloque es el audio cargado
+    const buf = ST.engine.buffers.get(track.id);
+    if (!buf) { toast('Primero carga un audio: toca el nombre de la pista'); emit('openSheet', { trackId: track.id, tab: 'sound' }); return null; }
+    c = S.newAudioClip((track.sampleName || 'Audio').replace(/\.[^.]+$/, ''), 0, audioSteps(buf, ST.project.bpm));
+  } else c = S.newClip(track.type, 0, label || `Bloque ${track.clips.length + 1}`);
   const start = findFreeStart(track, wantStart, c.len);
   if (start < 0) { toast('No hay espacio libre en esta pista'); return null; }
   pushUndo();
-  c.start = start;
+  c.start = start; c.slot = freeSlot(track);
   track.clips.push(c);
   growProjectTo(clipEnd(c));
   select(track.id, c.id);
@@ -115,7 +121,7 @@ export function deleteSelectedClip() {
 export function duplicateSelectedClip() {
   const t = getTrack(ST.selTrack), c = selectedClip();
   if (!t || !c) return;
-  const copy = deepCopy(c); copy.id = S.newId();
+  const copy = deepCopy(c); copy.id = S.newId(); copy.slot = freeSlot(t);
   const start = findFreeStart(t, c.start + c.len, c.len);
   if (start < 0) { toast('No hay espacio libre para duplicar'); return; }
   pushUndo();
@@ -142,8 +148,9 @@ export function splitSelectedClip() {
   pushUndo();
   const p0 = (x - c.start) % c.pat;
   const right = deepCopy(c); right.id = S.newId(); right.start = x; right.len = end - x;
-  right.name = c.name;
-  if (p0) right.notes = right.notes.map((n) => {
+  right.name = c.name; right.slot = freeSlot(t);
+  if (c.audio) right.off = (c.off || 0) + (x - c.start) * (60 / ST.project.bpm / 4);   // el audio continúa donde se cortó
+  else if (p0) right.notes = right.notes.map((n) => {
     const t2 = n.t >= p0 ? n.t - p0 : n.t - p0 + c.pat;
     return { ...n, t: t2, d: Math.min(n.d, c.pat - t2) };
   });
@@ -156,7 +163,9 @@ export function splitSelectedClip() {
 
 export function editSelectedClip() {
   const t = getTrack(ST.selTrack), c = selectedClip();
-  if (t && c) emit('openEditor', { trackId: t.id, kind: 'clip', id: c.id });
+  if (!t || !c) return;
+  if (c.audio) emit('openSheet', { trackId: t.id, tab: 'sound' });   // el audio no tiene notas: se abren los ajustes de la pista
+  else emit('openEditor', { trackId: t.id, kind: 'clip', id: c.id });
 }
 
 // ---------- arrastre de bloques ----------
@@ -198,13 +207,15 @@ function onMove(e) {
   if (drag.mode === 'move') {
     drag.start = Math.max(0, Math.min(MAX_BARS * 16 - clip.len, snapTo(clip.start + stepsMoved)));
     const idx = laneIndexAt(e.clientY), target = ST.project.tracks[idx];
-    drag.targetIdx = target && target.type === track.type ? idx : drag.laneIdx;
+    drag.targetIdx = target && target.type === track.type && !clip.audio ? idx : drag.laneIdx;
     el.style.left = drag.start * sw() + 'px';
     el.style.transform = `translateY(${(drag.targetIdx - drag.laneIdx) * LANE_H()}px)`;
   } else {
     const next = track.clips.filter((c) => c.id !== clip.id && c.start >= clip.start).reduce((m, c) => Math.min(m, c.start), MAX_BARS * 16);
     const step = SNAPS[snapIdx].steps;
-    drag.len = Math.max(step, Math.min(next - clip.start, MAX_BARS * 16 - clip.start, snapTo(clip.len + stepsMoved)));
+    const abuf = clip.audio && ST.engine.buffers.get(track.id);
+    const cap = abuf ? audioSteps(abuf, ST.project.bpm, clip.off || 0) : Infinity;   // un audio no se puede alargar más que su duración
+    drag.len = Math.max(step, Math.min(cap, next - clip.start, MAX_BARS * 16 - clip.start, snapTo(clip.len + stepsMoved)));
     el.style.width = drag.len * sw() + 'px';
     drawThumb(el.querySelector('canvas'), track, clip, drag.len, drag.len * sw(), LANE_H() - 12, true);
   }
@@ -312,7 +323,7 @@ export function initArranger() {
     const t = getTrack(ST.selTrack); if (!t) return;
     const last = t.clips.reduce((m, c) => Math.max(m, clipEnd(c)), 0);
     const c = addClip(t, last);
-    if (c) emit('openEditor', { trackId: t.id, kind: 'clip', id: c.id });
+    if (c && !c.audio) emit('openEditor', { trackId: t.id, kind: 'clip', id: c.id });
   };
   $('arrSheet').onclick = () => { if (ST.selTrack) emit('openSheet', { trackId: ST.selTrack }); };
   on('project', render);

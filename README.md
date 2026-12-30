@@ -7,11 +7,12 @@ Un DAW minimalista en el navegador para anotar ideas musicales: sin anuncios, si
 - **Tus proyectos**: pantalla de inicio con tarjetas y menú *Nuevo proyecto* (Audio, Batería, MIDI, Plugin WAM o Vacío). Renombrar, duplicar, exportar, eliminar e importar.
 - **Línea de tiempo**: un carril por pista con bloques que se mueven, se alargan (el patrón se repite en bucle), se duplican, se **dividen** y se eliminan. Ajuste al compás, la negra o el paso, y zoom.
 - **Editor emergente**: piano roll o loop de batería. Las notas se mueven y se alargan; hay **selección múltiple** (marquesina o toques) para mover, alargar, duplicar y borrar varias a la vez. En teléfono, 1 dedo dibuja y 2 dedos desplazan y hacen zoom.
-- **Bucles** (estilo Ableton): los bucles se lanzan al siguiente compás y se pueden copiar a la línea de tiempo.
+- **Bucles** (estilo Ableton): los bloques se lanzan como bucles al siguiente compás; son los mismos de la línea de tiempo.
 - **Efectos por pista**: EQ de 3 bandas, compresor y reverb.
-- **Instrumentos**: sintetizador, batería, sampler (tu propio audio) y plugins WAM del navegador.
+- **Instrumentos**: sintetizador, batería, audio importado (suena tal cual) y plugins WAM del navegador.
 - **Exportar** a WAV y MIDI; los proyectos también se guardan como archivo (`.melodiza.json`, con tus samples).
 - Guardado automático en el navegador, deshacer/rehacer y ayuda (?) con pestañas para teléfono y computadora.
+- Bloques de audio con onda, que suenan tal cual; bucles y línea de tiempo sincronizados; atajos de teclado (Espacio, Enter/Inicio/W, S, Ctrl+Z).
 - Instalable como app (PWA) y funciona sin conexión.
 
 ## Próximamente

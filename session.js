@@ -1,8 +1,8 @@
 // Vista de Bucles (estilo Ableton): una cuadrícula pista × fila. Cada casilla es un bucle que se lanza
 // y se repite; los cambios entran al inicio del siguiente compás.
-import { ST, $, esc, on, emit, getTrack, changed, pushUndo } from './state.js';
+import { ST, $, esc, on, emit, getTrack, changed, pushUndo, growProjectTo, toast } from './state.js';
 import * as S from './storage.js';
-import { SLOTS } from './clips.js';
+import { SLOTS, slotClip, findFreeStart, clipEnd, audioSteps } from './clips.js';
 import { drawThumb } from './thumb.js';
 
 const ICON = { synth: '🎹', drums: '🥁', sampler: '🎧', wam: '🔌' };
@@ -20,7 +20,7 @@ export function render() {
   for (let i = 0; i < SLOTS; i++) {
     h += `<div class="scene"><button class="sbtn" data-scene="${i}" aria-label="Lanzar fila ${i + 1}">▶ ${i + 1}</button></div>`;
     for (const t of P.tracks) {
-      const c = t.slots[i];
+      const c = slotClip(t, i);
       if (c) {
         h += `<div class="slot filled" data-t="${t.id}" data-i="${i}" style="--c:${t.color}">
           <canvas class="sthumb"></canvas>
@@ -33,10 +33,10 @@ export function render() {
   }
   grid.innerHTML = h;
   grid.querySelectorAll('.slot.filled').forEach((el) => {
-    const t = getTrack(el.dataset.t), c = t && t.slots[+el.dataset.i];
+    const t = getTrack(el.dataset.t), c = t && slotClip(t, +el.dataset.i);
     if (c) {
       const cv = el.querySelector('canvas');
-      drawThumb(cv, t, c, c.pat, Math.max(60, el.clientWidth), Math.max(40, el.clientHeight), false);
+      drawThumb(cv, t, c, c.audio ? c.len : c.pat, Math.max(60, el.clientWidth), Math.max(40, el.clientHeight), false);
       cv.style.width = '100%'; cv.style.height = '100%';
     }
   });
@@ -55,11 +55,21 @@ export function refreshStates() {
 
 function createSlot(trackId, idx) {
   const t = getTrack(trackId); if (!t) return;
+  let c;
+  if (t.type === 'sampler') {
+    const buf = ST.engine.buffers.get(t.id);
+    if (!buf) { toast('Primero carga un audio: toca el nombre de la pista'); emit('openSheet', { trackId, tab: 'sound' }); return; }
+    c = S.newAudioClip((t.sampleName || 'Audio').replace(/\.[^.]+$/, ''), 0, audioSteps(buf, ST.project.bpm));
+  } else { c = S.newClip(t.type, 0, 'Bucle ' + (idx + 1)); c.len = c.pat; }
+  // el bucle es un bloque más de la línea de tiempo: se coloca después de los que ya hay
+  const last = t.clips.reduce((m, x) => Math.max(m, clipEnd(x)), 0);
+  const start = findFreeStart(t, last, c.len);
+  if (start < 0) return toast('No hay espacio libre en la línea de tiempo');
   pushUndo();
-  const c = S.newClip(t.type, 0, 'Bucle ' + (idx + 1));
-  c.len = c.pat; t.slots[idx] = c;
+  c.start = start; c.slot = idx; t.clips.push(c);
+  growProjectTo(clipEnd(c));
   emit('project'); changed();
-  emit('openEditor', { trackId, kind: 'slot', idx });
+  if (!c.audio) emit('openEditor', { trackId, kind: 'clip', id: c.id });
 }
 
 export function initSession() {
@@ -79,7 +89,7 @@ export function initSession() {
     const idx = +slot.dataset.i;
     ST.selTrack = t.id;
     if (slot.classList.contains('empty')) return createSlot(t.id, idx);
-    if (e.target.closest('[data-edit]')) return emit('openEditor', { trackId: t.id, kind: 'slot', idx });
+    if (e.target.closest('[data-edit]')) { const c = slotClip(t, idx); return c.audio ? emit('openSheet', { trackId: t.id }) : emit('openEditor', { trackId: t.id, kind: 'clip', id: c.id }); }
     ST.engine.toggleSlot(ST.project, t, idx);
     emit('transport'); refreshStates();
   });

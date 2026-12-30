@@ -1,5 +1,42 @@
 // Miniatura de un bloque: dibuja el patrón de notas repetido hasta cubrir spanSteps.
 import { DRUMS } from './audio.js';
+import { ST } from './state.js';
+
+// Picos del audio en cubos de 5 ms (se calculan una vez por archivo).
+const PEAKS = new WeakMap();
+function peaksOf(buf) {
+  let p = PEAKS.get(buf);
+  if (p) return p;
+  const per = Math.max(1, Math.floor(buf.sampleRate * 0.005)), n = Math.ceil(buf.length / per);
+  p = new Float32Array(n);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < n; i++) {
+      let m = p[i];
+      for (let j = i * per, e = Math.min(d.length, j + per); j < e; j++) { const v = d[j] < 0 ? -d[j] : d[j]; if (v > m) m = v; }
+      p[i] = m;
+    }
+  }
+  PEAKS.set(buf, p);
+  return p;
+}
+
+function drawWave(g, track, clip, spanSteps, w, h) {
+  const buf = ST.engine.buffers.get(track.id);
+  if (!buf) return;
+  const peaks = peaksOf(buf), bucketSec = 0.005, stepSec = 60 / ST.project.bpm / 4, off = clip.off || 0;
+  const mid = h / 2 + 6, amp = (h - 24) / 2;
+  g.fillStyle = track.color; g.globalAlpha = 0.9;
+  for (let x = 0; x < w; x++) {
+    const t0 = off + (x / w) * spanSteps * stepSec, t1 = off + ((x + 1) / w) * spanSteps * stepSec;
+    if (t0 >= buf.duration) break;
+    let m = 0;
+    for (let i = Math.floor(t0 / bucketSec), e = Math.min(peaks.length, Math.max(i + 1, Math.ceil(t1 / bucketSec))); i < e; i++) if (peaks[i] > m) m = peaks[i];
+    const hh = Math.max(1, m * amp);
+    g.fillRect(x, mid - hh, 1, hh * 2);
+  }
+  g.globalAlpha = 1;
+}
 
 export function drawThumb(cv, track, clip, spanSteps, w, h, showLoops) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2, 8000 / Math.max(w, 1));
@@ -9,6 +46,7 @@ export function drawThumb(cv, track, clip, spanSteps, w, h, showLoops) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
   const sw = w / spanSteps;
+  if (clip.audio) { drawWave(g, track, clip, spanSteps, w, h); return; }
   if (showLoops) {
     g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.setLineDash([3, 3]);
     for (let o = clip.pat; o < spanSteps; o += clip.pat) {

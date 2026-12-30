@@ -1,5 +1,7 @@
 // Ventana de una pista: Sonido (instrumento), Mezcla (volumen, paneo) y Efectos (EQ, Reverb, Compresor).
-import { ST, $, esc, on, emit, getTrack, changed, clearUndo, toast } from './state.js';
+import { ST, $, esc, on, emit, getTrack, changed, clearUndo, toast, pushUndo, growProjectTo } from './state.js';
+import * as S from './storage.js';
+import { audioSteps, findFreeStart, clipEnd, freeSlot } from './clips.js';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = (m) => NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
@@ -43,14 +45,10 @@ function sound(b, t) {
   } else if (t.type === 'drums') {
     b.innerHTML = '<p class="muted">Batería sintetizada: bombo, caja, clap, hi-hats, tom, rim y crash. Cada fila del editor es un sonido; toca los nombres de la izquierda para escucharlos.</p>';
   } else if (t.type === 'sampler') {
-    b.innerHTML = `<p class="muted">Carga un audio (WAV, MP3, OGG…). Las notas lo suben o bajan de tono respecto a la nota base.</p>
-      <button type="button" class="btn" id="iLoad">Cargar audio</button>
-      <p class="muted" id="iSampleName">${t.sampleName ? esc(t.sampleName) : 'Ningún audio cargado'}</p>
-      <label class="field col">Nota base del audio
-        <select id="iRoot">${Array.from({ length: 49 }, (_, i) => 36 + i).map((m) =>
-          `<option value="${m}" ${t.root === m ? 'selected' : ''}>${noteName(m)}</option>`).join('')}</select></label>`;
+    b.innerHTML = `<p class="muted">Carga un audio (WAV, MP3, OGG…). Aparece como un bloque con su onda en la línea de tiempo y suena tal cual, sin notas. Puedes moverlo, recortarlo, dividirlo y duplicarlo.</p>
+      <button type="button" class="btn primary" id="iLoad">${t.sampleName ? 'Cambiar audio' : 'Cargar audio'}</button>
+      <p class="muted" id="iSampleName">${t.sampleName ? esc(t.sampleName) : 'Ningún audio cargado'}</p>`;
     $('iLoad').onclick = () => { const f = $('filePick'); f.accept = 'audio/*'; f.click(); };
-    $('iRoot').onchange = (e) => { t.root = +e.target.value; changed(); };
   } else {
     b.innerHTML = `<p class="muted">Pega la URL del <code>index.js</code> de un plugin WAM (instrumento). El servidor del plugin debe permitir CORS.</p>
       <label class="field col">URL del plugin <input type="url" id="iWamUrl" placeholder="https://…/index.js" spellcheck="false" value="${esc(t.wamUrl)}"></label>
@@ -116,6 +114,25 @@ function fx(b, t) {
   });
 }
 
+// Pone el audio recién cargado como bloque de la pista (o ajusta los bloques de audio que ya había).
+function placeAudio(t, buf, fileName) {
+  const full = audioSteps(buf, ST.project.bpm);
+  const audios = t.clips.filter((c) => c.audio);
+  pushUndo();
+  if (audios.length) {                      // se cambió el archivo: cada bloque vuelve a empezar y se limita a la duración nueva
+    for (const c of audios) { c.off = 0; c.len = Math.min(c.len, full); }
+  } else {
+    t.clips = t.clips.filter((c) => c.audio || c.notes.length);   // quita bloques vacíos de versiones anteriores
+    const c = S.newAudioClip(fileName.replace(/\.[^.]+$/, ''), 0, full);
+    const start = findFreeStart(t, 0, full);
+    if (start < 0) { toast('No hay espacio libre en la línea de tiempo'); return; }
+    c.start = start; c.slot = freeSlot(t);
+    t.clips.push(c); growProjectTo(clipEnd(c));
+    ST.selTrack = t.id; ST.selClip = c.id;
+  }
+  emit('project');
+}
+
 // ---------- inicio ----------
 export function initSheet() {
   document.querySelectorAll('#trackDlg [data-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.tab; render(); }; });
@@ -134,10 +151,12 @@ export function initSheet() {
     const file = e.target.files[0]; e.target.value = '';
     const t = getTrack(tid); if (!file || !t) return;
     try {
-      await ST.engine.loadSampleFile(t.id, file);
-      ST.sampleFiles.set(t.id, file); t.sampleName = file.name; changed();
+      const buf = await ST.engine.loadSampleFile(t.id, file);
+      ST.sampleFiles.set(t.id, file); t.sampleName = file.name;
+      placeAudio(t, buf, file.name);
+      changed();
       const el = $('iSampleName'); if (el) el.textContent = file.name;
-      toast('Audio cargado');
+      toast('Audio cargado: ' + (buf.duration).toFixed(1) + ' s');
     } catch (err) { console.warn(err); toast('No se pudo leer el audio: ' + (err.message || 'formato no válido')); }
   };
   on('openSheet', openSheet);

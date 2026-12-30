@@ -1,6 +1,6 @@
 // Service worker: guarda los archivos de la app para que abra sin internet.
 // Sube el número de VERSION cuando cambies archivos para forzar la actualización.
-const VERSION = 'melodiza-v4';
+const VERSION = 'melodiza-v5';
 const FILES = ['./', 'index.html', 'style.css', 'studio.css', 'main.js', 'home.js', 'app.js', 'state.js', 'engine.js', 'fx.js', 'clips.js', 'thumb.js', 'arranger.js', 'session.js', 'editor.js', 'tracksheet.js', 'help.js', 'audio.js', 'export.js', 'storage.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {

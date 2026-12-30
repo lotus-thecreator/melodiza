@@ -1,6 +1,7 @@
 // Motor: reloj/secuenciador (línea de tiempo o bucles), mezcla por pista y host de plugins WAM.
 import { STEPS_PER_BAR, playTrackNote } from './audio.js';
 import { Strip } from './fx.js';
+import { slotClip } from './clips.js';
 
 export class Engine {
   constructor() {
@@ -15,6 +16,8 @@ export class Engine {
     this.session = new Map();   // trackId -> {slot, start}   (bucle sonando)
     this.queue = new Map();     // trackId -> {slot|null, at} (cambio pendiente al siguiente compás)
     this.onStep = null;
+    this.live = new Set();      // audios sonando (para detenerlos)
+    this.first = false;         // primer paso tras dar play
     this.wamGroupId = null;
     this.wamHostPromise = null;
     this.sdkUrl = localStorage.getItem('wamSdkUrl') ||
@@ -120,7 +123,7 @@ export class Engine {
     this.project = project; this.mode = mode;
     this.applyMix(project.tracks);
     this.playing = true; this.runId++;
-    this.step = fromStep;
+    this.step = fromStep; this.first = true;
     this.nextTime = this.ctx.currentTime + 0.06;
     this.timer = setInterval(() => this.tick(), 25);
   }
@@ -129,6 +132,8 @@ export class Engine {
     clearInterval(this.timer);
     this.playing = false;
     this.session.clear(); this.queue.clear();
+    for (const s of this.live) { try { s.stop(); } catch (e) { /* ya terminó */ } }
+    this.live.clear();
     for (const n of this.strips.values()) {
       if (!n.wam) continue;
       for (let m = 0; m < 128; m++) {
@@ -146,6 +151,7 @@ export class Engine {
       if (this.mode === 'arr') this.scheduleArr(s, when, stepDur); else this.scheduleSession(s, when, stepDur);
       setTimeout(() => { if (this.playing && this.runId === run && this.onStep) this.onStep(s); },
         Math.max(0, (when - this.ctx.currentTime) * 1000));
+      this.first = false;
       this.nextTime += stepDur;
       this.step++;
       if (this.mode === 'arr' && this.step >= p.bars * STEPS_PER_BAR) this.step = 0;
@@ -157,6 +163,10 @@ export class Engine {
       let n = null;
       for (const c of tr.clips) {
         if (step < c.start || step >= c.start + c.len) continue;
+        if (c.audio) {                       // audio: suena tal cual desde el inicio del bloque (o desde donde diste play)
+          if (step === c.start || this.first) this.playAudio(tr, c, t, step - c.start, c.start + c.len - step);
+          continue;
+        }
         const rel = (step - c.start) % c.pat;
         for (const nt of c.notes) {
           if (nt.t !== rel) continue;
@@ -165,6 +175,22 @@ export class Engine {
         }
       }
     }
+  }
+
+  // Audio importado: se reproduce el archivo tal cual (sin notas ni cambio de tono).
+  playAudio(tr, c, t, offSteps, durSteps) {
+    const buf = this.buffers.get(tr.id);
+    if (!buf) return;
+    const stepDur = 60 / this.project.bpm / 4;
+    const off = (c.off || 0) + offSteps * stepDur;
+    const dur = Math.min(durSteps * stepDur, buf.duration - off);
+    if (dur <= 0.01) return;
+    const s = this.ctx.createBufferSource(); s.buffer = buf;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(1, t); g.gain.setValueAtTime(1, t + Math.max(0, dur - 0.008)); g.gain.linearRampToValueAtTime(0, t + dur);
+    s.connect(g); g.connect(this.node(tr).strip.input);
+    s.start(t, off, dur + 0.01);
+    this.live.add(s); s.onended = () => this.live.delete(s);
   }
 
   scheduleSession(step, t, stepDur) {
@@ -176,8 +202,9 @@ export class Engine {
     for (const tr of this.project.tracks) {
       const a = this.session.get(tr.id);
       if (!a) continue;
-      const clip = tr.slots[a.slot];
+      const clip = slotClip(tr, a.slot);
       if (!clip) { this.session.delete(tr.id); continue; }
+      if (clip.audio) { if ((step - a.start) % clip.len === 0) this.playAudio(tr, clip, t, 0, clip.len); continue; }
       const rel = (step - a.start) % clip.pat;
       for (const nt of clip.notes) {
         if (nt.t === rel) this.fire(tr, this.node(tr), nt.p, nt.v ?? 0.8, t, nt.d * stepDur);
@@ -216,7 +243,7 @@ export class Engine {
   launchScene(project, idx) {
     this.ensureSession(project);
     for (const tr of project.tracks) {
-      if (tr.slots[idx]) this.queue.set(tr.id, { slot: idx, at: this.nextBar() });
+      if (slotClip(tr, idx)) this.queue.set(tr.id, { slot: idx, at: this.nextBar() });
       else if (this.session.has(tr.id)) this.queue.set(tr.id, { slot: null, at: this.nextBar() });
     }
   }

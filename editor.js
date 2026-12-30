@@ -113,11 +113,11 @@ function updateHead(s) {
   const r = target(), head = $('edHead');
   if (!r || !ST.engine.playing || s < 0) { head.style.display = 'none'; return; }
   let rel = -1;
-  if (tg.kind === 'clip' && ST.mode === 'arr') {
+  if (ST.mode === 'arr') {
     if (s >= r.clip.start && s < r.clip.start + r.clip.len) rel = (s - r.clip.start) % r.clip.pat;
-  } else if (tg.kind === 'slot' && ST.mode === 'session') {
+  } else {
     const a = ST.engine.session.get(r.track.id);
-    if (a && a.slot === tg.idx) rel = (s - a.start) % r.clip.pat;
+    if (a && r.clip.slot != null && a.slot === r.clip.slot) rel = (s - a.start) % r.clip.pat;
   }
   if (rel < 0) { head.style.display = 'none'; return; }
   head.style.display = 'block'; head.style.left = rel * cell + 'px';
@@ -344,7 +344,7 @@ function duplicateSel() {
 function openMenu() {
   const r = target(); if (!r) return;
   $('edName').value = r.clip.name;
-  $('edToTimeline').hidden = tg.kind !== 'slot';
+  $('edToTimeline').hidden = true;
   $('edDouble').hidden = r.clip.pat * 2 > PATS[PATS.length - 1];
   $('edMenuDlg').showModal();
 }
@@ -359,7 +359,7 @@ function doubleLoop() {
 }
 
 function extendLen(r) {
-  if (tg.kind === 'clip' && r.clip.len < r.clip.pat && isFree(r.track, r.clip.start, r.clip.pat, r.clip.id)) {
+  if (r.clip.len < r.clip.pat && isFree(r.track, r.clip.start, r.clip.pat, r.clip.id)) {
     r.clip.len = r.clip.pat; growProjectTo(clipEnd(r.clip));
   }
 }
@@ -381,8 +381,8 @@ function deleteClip() {
   const r = target(); if (!r) return;
   if (!confirm(`¿Eliminar "${r.clip.name}"?`)) return;
   pushUndo();
-  if (tg.kind === 'slot') r.track.slots[tg.idx] = null;
-  else { r.track.clips = r.track.clips.filter((c) => c.id !== r.clip.id); if (ST.selClip === r.clip.id) ST.selClip = null; }
+  r.track.clips = r.track.clips.filter((c) => c.id !== r.clip.id);
+  if (ST.selClip === r.clip.id) ST.selClip = null;
   $('edMenuDlg').close(); $('editor').close(); emit('project'); changed();
 }
 

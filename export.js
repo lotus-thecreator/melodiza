@@ -18,12 +18,19 @@ export async function renderWav(project, buffers) {
   const anySolo = project.tracks.some((t) => t.solo);
   let skipped = 0;
   for (const tr of project.tracks) {
-    const notes = flatNotes(tr);
+    const notes = flatNotes(tr), audios = tr.clips.filter((c) => c.audio);
     if (tr.type === 'wam') { if (notes.length) skipped++; continue; }
     const audible = !tr.mute && (!anySolo || tr.solo);
-    if (!audible || !notes.length) continue;
+    if (!audible || (!notes.length && !audios.length)) continue;
     const strip = new Strip(ctx, master, false);
     strip.setFx(tr.fx); strip.setMix(tr.vol, tr.pan);
+    for (const c of audios) {
+      const buf = buffers.get(tr.id); if (!buf) continue;
+      const off = c.off || 0, dur = Math.min(c.len * stepDur, buf.duration - off);
+      if (dur <= 0.01) continue;
+      const s = ctx.createBufferSource(); s.buffer = buf; s.connect(strip.input);
+      s.start(c.start * stepDur, off, dur);
+    }
     for (const n of notes) {
       playTrackNote(ctx, strip.input, tr, n.t * stepDur, n.d * stepDur, n.p, n.v ?? 0.8, buffers.get(tr.id));
     }

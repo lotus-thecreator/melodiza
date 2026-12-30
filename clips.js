@@ -36,5 +36,15 @@ export function findFreeStart(track, want, len) {
   return -1;
 }
 
+// Bucles = los mismos bloques: cada bloque puede tener una fila (slot 0-7) en la vista de Bucles.
+export const slotClip = (track, i) => track.clips.find((c) => c.slot === i) || null;
+export function freeSlot(track) {
+  for (let i = 0; i < SLOTS; i++) if (!slotClip(track, i)) return i;
+  return null;
+}
+// Audio: un bloque de audio reproduce el archivo cargado tal cual (off = segundos recortados al inicio).
+export const stepSec = (bpm) => 60 / bpm / 4;
+export const audioSteps = (buf, bpm, off = 0) => Math.max(1, Math.ceil((buf.duration - off) / stepSec(bpm) - 1e-6));
+
 export const defaultPat = (type) => (type === 'drums' ? 16 : 32);
 export const deepCopy = (o) => JSON.parse(JSON.stringify(o));
