@@ -2,6 +2,7 @@
 import { STEPS_PER_BAR, playTrackNote } from './audio.js';
 import { Strip } from './fx.js';
 import { slotClip, songSteps } from './clips.js';
+import { startLive, playDrum } from './audio.js';
 
 export class Engine {
   constructor() {
@@ -18,6 +19,8 @@ export class Engine {
     this.onStep = null;
     this.live = new Set();      // audios sonando (para detenerlos)
     this.first = false;         // primer paso tras dar play
+    this.marks = [];            // (tiempo de audio, paso) de los últimos pasos: para saber en qué paso vamos con precisión
+    this.metro = false;         // metrónomo
     this.wamGroupId = null;
     this.wamHostPromise = null;
     this.sdkUrl = localStorage.getItem('wamSdkUrl') ||
@@ -72,6 +75,56 @@ export class Engine {
     return buf;
   }
 
+  // Posición exacta de reproducción en pasos (con decimales), según el reloj de audio.
+  position() {
+    if (!this.playing || !this.marks.length) return this.step;
+    const now = this.ctx.currentTime, stepDur = 60 / this.project.bpm / 4;
+    let m = this.marks[0];
+    for (const k of this.marks) { if (k.t <= now) m = k; else break; }
+    return m.s + Math.max(0, now - m.t) / stepDur;
+  }
+
+  click(t, accent) {
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.frequency.value = accent ? 1600 : 1000;
+    g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.06);
+  }
+
+  // ---------- tocar en vivo (piano virtual, teclado MIDI) ----------
+  liveOn(track, midi, vel = 0.85, bend = 0) {
+    const n = this.node(track);
+    if (this.project) this.applyMix(this.project.tracks);
+    if (track.type === 'synth') return { track, midi, kind: 'synth', v: startLive(this.ctx, n.strip.input, midi, vel, track.synth || {}, bend) };
+    if (track.type === 'drums') { playDrum(this.ctx, n.strip.input, this.ctx.currentTime + 0.003, midi, vel); return { track, midi, kind: 'drum' }; }
+    if (track.type === 'wam' && n.wam) { this.wamBytes(n, [0x90, midi, Math.max(1, Math.round(vel * 127))]); return { track, midi, kind: 'wam' }; }
+    return { track, midi, kind: 'none' };
+  }
+
+  liveOff(h) {
+    if (h.kind === 'synth') h.v.off();
+    else if (h.kind === 'wam') this.wamBytes(this.node(h.track), [0x80, h.midi, 0]);
+  }
+
+  liveBend(h, semis) {
+    if (h.kind === 'synth') h.v.bend(semis);
+  }
+
+  // Pitch bend a todo el plugin / brillo (CC1) en plugins WAM
+  trackBend(track, semis) {
+    const n = this.node(track);
+    if (track.type !== 'wam' || !n.wam) return;
+    const v = Math.max(0, Math.min(16383, Math.round(8192 + (semis / 2) * 8191)));
+    this.wamBytes(n, [0xE0, v & 127, v >> 7]);
+  }
+  trackCC(track, cc, val) {
+    const n = this.node(track);
+    if (track.type === 'wam' && n.wam) this.wamBytes(n, [0xB0, cc, Math.round(val * 127)]);
+  }
+  wamBytes(n, bytes) {
+    try { n.wam.audioNode.scheduleEvents({ type: 'wam-midi', time: this.ctx.currentTime, data: { bytes } }); } catch (e) { /* plugin sin MIDI */ }
+  }
+
   // Suena una nota suelta (al tocar las teclas o al poner una nota).
   preview(track, midi) {
     const n = this.node(track);
@@ -123,7 +176,7 @@ export class Engine {
     this.project = project; this.mode = mode;
     this.applyMix(project.tracks);
     this.playing = true; this.runId++;
-    this.step = fromStep; this.first = true;
+    this.step = fromStep; this.first = true; this.marks = [];
     this.nextTime = this.ctx.currentTime + 0.06;
     this.timer = setInterval(() => this.tick(), 25);
   }
@@ -151,6 +204,8 @@ export class Engine {
       if (this.mode === 'arr') this.scheduleArr(s, when, stepDur); else this.scheduleSession(s, when, stepDur);
       setTimeout(() => { if (this.playing && this.runId === run && this.onStep) this.onStep(s); },
         Math.max(0, (when - this.ctx.currentTime) * 1000));
+      this.marks.push({ t: when, s }); if (this.marks.length > 48) this.marks.shift();
+      if (this.metro && s % 4 === 0) this.click(when, s % 16 === 0);
       this.first = false;
       this.nextTime += stepDur;
       this.step++;

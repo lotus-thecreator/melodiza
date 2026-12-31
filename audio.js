@@ -94,6 +94,38 @@ export function playSynth(ctx, out, t, dur, midi, vel, p) {
   f.connect(g); g.connect(out);
 }
 
+// Nota que se mantiene sonando mientras la tecla está pulsada (piano virtual / teclado MIDI).
+// Devuelve controles para soltarla, doblar el tono (pitch) y cambiar el brillo (filtro) en vivo.
+export function startLive(ctx, out, midi, vel, p, bend = 0) {
+  const t = ctx.currentTime + 0.003, a = p.attack ?? 0.01, r = p.release ?? 0.2;
+  const g = ctx.createGain(), f = ctx.createBiquadFilter();
+  f.type = 'lowpass'; f.frequency.value = p.cutoff ?? 6000; f.Q.value = 0.7;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(0.3 * vel, t + a);
+  const oscs = [];
+  for (const det of [-6, 6]) {
+    const o = ctx.createOscillator();
+    o.type = p.wave || 'sawtooth';
+    o.frequency.value = midiToFreq(midi);
+    o.detune.value = det + bend * 100;
+    o.connect(f); o.start(t);
+    oscs.push([o, det]);
+  }
+  f.connect(g); g.connect(out);
+  let done = false;
+  return {
+    bend(semis) { const n = ctx.currentTime; for (const [o, det] of oscs) o.detune.setTargetAtTime(det + semis * 100, n, 0.012); },
+    cutoff(hz) { f.frequency.setTargetAtTime(hz, ctx.currentTime, 0.02); },
+    off() {
+      if (done) return; done = true;
+      const n = ctx.currentTime;
+      if (g.gain.cancelAndHoldAtTime) g.gain.cancelAndHoldAtTime(n); else g.gain.cancelScheduledValues(n);
+      g.gain.setTargetAtTime(0, n, Math.max(0.01, r / 4));
+      for (const [o] of oscs) o.stop(n + r + 0.1);
+    },
+  };
+}
+
 export function playSample(ctx, out, t, dur, midi, vel, buffer, root = 60, release = 0.1) {
   if (!buffer) return;
   const s = ctx.createBufferSource();

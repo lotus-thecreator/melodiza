@@ -51,6 +51,8 @@
     <button id="stop" class="btn" aria-label="Detener">■</button>
     <button id="undoBtn" class="btn" aria-label="Deshacer" disabled>↶</button>
     <button id="redoBtn" class="btn" aria-label="Rehacer" disabled>↷</button>
+    <button id="kbdBtn" class="btn" aria-label="Piano virtual" aria-pressed="false">🎹</button>
+    <button id="recBtn" class="btn rec" aria-label="Grabar" aria-pressed="false">●</button>
     <span class="spacer"></span>
     <label class="field">BPM <input id="bpm" type="number" min="40" max="240" value="120"></label>
   </div>
@@ -87,6 +89,28 @@
     <div class="sessscroll" id="sessScroll"><div class="sgrid" id="sessGrid"></div></div>
     <div class="actbar"><span class="muted">Toca un bucle para lanzarlo (entra al siguiente compás) · ✎ edita · ■ detiene</span></div>
   </section>
+<!-- Piano virtual: se mueve dentro del editor cuando está abierto -->
+<div id="kbd" class="kbd" hidden>
+  <div class="kbdbar">
+    <button class="btn small" id="kOctDn" aria-label="Octava abajo">◀</button>
+    <span id="kOct" class="kbdoct">C3</span>
+    <button class="btn small" id="kOctUp" aria-label="Octava arriba">▶</button>
+    <span class="kbdtrack" id="kTrack"></span>
+    <span class="spacer"></span>
+    <button class="btn small rec" id="kRec" aria-label="Grabar" aria-pressed="false">● <span class="lbl">Grabar</span></button>
+    <button class="btn small" id="kMetro" aria-label="Metrónomo" aria-pressed="false">🔔</button>
+    <button class="btn small" id="kMidi" aria-label="Teclado MIDI">MIDI</button>
+    <button class="btn small" id="kHide" aria-label="Ocultar piano">▾</button>
+  </div>
+  <div class="kbdrow">
+    <div class="wheels">
+      <div class="wheel" id="wPitch" role="slider" aria-label="Rueda de pitch (flechas arriba y abajo)"><div class="wtrack"><div class="wthumb"></div></div><span>PITCH</span></div>
+      <div class="wheel" id="wBright" role="slider" aria-label="Rueda de brillo (flechas izquierda y derecha)"><div class="wtrack"><div class="wthumb"></div></div><span>BRILLO</span></div>
+    </div>
+    <div class="pkeys" id="pKeys"></div>
+  </div>
+</div>
+
 </div>
 
 <!-- Editor emergente: piano roll / loop de batería -->
@@ -96,6 +120,7 @@
       <button id="edClose" class="btn" aria-label="Cerrar editor">✕</button>
       <div class="edtitle" id="edTitle">—</div>
       <span class="spacer"></span>
+      <button id="edKbd" class="btn" aria-label="Piano virtual" aria-pressed="false">🎹</button>
       <button id="edUndo" class="btn" aria-label="Deshacer" disabled>↶</button>
       <button id="edRedo" class="btn" aria-label="Rehacer" disabled>↷</button>
       <button id="edHelp" class="btn" aria-label="Ayuda">?</button>

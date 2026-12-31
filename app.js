@@ -1,4 +1,6 @@
 // Estudio: une la línea de tiempo, los bucles, el editor emergente, la hoja de pista y la ayuda.
+import { initKeys } from './keys.js';
+import { stopRec, allOff } from './perf.js';
 import { ST, $, on, emit, getTrack, selectedTrack, changed, flush, markClean, undo, redo, clearUndo, toast, seek } from './state.js';
 import * as S from './storage.js';
 import { renderWav, projectToMidi, download } from './export.js';
@@ -24,18 +26,20 @@ async function prepareWam() {
 
 async function togglePlay() {
   const E = ST.engine;
-  if (E.playing) { if (ST.mode === 'arr') ST.resumeStep = ST.lastStep; E.stop(); updatePlay(); refreshStates(); return; }
+  if (E.playing) { stopRec(); if (ST.mode === 'arr') ST.resumeStep = ST.lastStep; E.stop(); updatePlay(); refreshStates(); return; }
   E.ensure(); await prepareWam();
   E.start(ST.project, ST.mode === 'arr' ? ST.resumeStep : 0, ST.mode);
   updatePlay();
 }
 
 function stopAll() {
+  stopRec(); allOff();
   ST.engine.stop(); ST.resumeStep = 0; ST.lastStep = 0;
   emit('step', -1); updatePlay(); refreshStates();
 }
 
 function setMode(m) {
+  stopRec();
   ST.engine.stop(); updatePlay();
   ST.mode = m; document.body.dataset.mode = m;
   $('arrView').hidden = m !== 'arr'; $('sessView').hidden = m !== 'session';
@@ -52,7 +56,7 @@ async function editorPlay(tg) {
     E.ensure(); await prepareWam();
     E.toggleSlot(ST.project, track, clip.slot);
   } else {
-    if (E.playing) { E.stop(); updatePlay(); return; }
+    if (E.playing) { stopRec(); E.stop(); updatePlay(); return; }
     if (ST.mode !== 'arr') setMode('arr');
     E.ensure(); await prepareWam();
     ST.resumeStep = clip ? clip.start : 0;
@@ -116,6 +120,7 @@ export function afterOpen(fresh) {
 }
 
 export async function closeStudio() {
+  stopRec(); allOff();
   ST.engine.stop(); updatePlay();
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   await flush();
@@ -124,7 +129,14 @@ export async function closeStudio() {
 
 // ---------- inicio ----------
 export function initStudio() {
-  initArranger(); initSession(); initEditor(); initSheet(); initHelp();
+  initArranger(); initSession(); initEditor(); initSheet(); initHelp(); initKeys();
+  // al grabar: si no está sonando, arranca (en el editor, toca el bloque en bucle)
+  on('recStart', async () => {
+    if (ST.engine.playing) return;
+    if (ST.mode !== 'arr') setMode('arr');
+    if ($('editor').open && ST.edTg) return editorPlay(ST.edTg);
+    await togglePlay();
+  });
 
   const goHome = () => { if ($('menu').open) $('menu').close(); location.hash = '#/'; };
   $('backBtn').onclick = goHome;

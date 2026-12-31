@@ -19,6 +19,7 @@ export const ST = {
   mode: 'arr',                // 'arr' | 'session'
   resumeStep: 0,              // desde dónde empieza a sonar la línea de tiempo
   lastStep: 0,
+  edTg: null,                 // {trackId, kind, id} del bloque abierto en el editor
 };
 
 // ---------- eventos ----------

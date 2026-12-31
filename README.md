@@ -14,8 +14,10 @@ Un DAW minimalista en el navegador para anotar ideas musicales: sin anuncios, si
 - Guardado automático en el navegador, deshacer/rehacer y ayuda (?) con pestañas para teléfono y computadora.
 - Bloques de audio con onda, que suenan tal cual; bucles y línea de tiempo sincronizados; atajos de teclado (Espacio, Enter/Inicio/W, S, Ctrl+Z).
 - Línea de tiempo sin límite práctico de compases (hasta 1000), sin agregar nada a mano.
+- **Piano virtual** que se toca y se desliza con dedo o mouse (pads en batería), ruedas de **pitch** (regresa sola) y **brillo**, también con las flechas del teclado.
+- **Grabación MIDI** desde el piano virtual o un teclado MIDI (Web MIDI), con metrónomo.
 - Instalable como app (PWA) y funciona sin conexión.
 
 ## Próximamente
 
-Automatización de volumen, grabar con teclado MIDI y cuentas para guardar proyectos en la nube.
+Automatización de volumen y cuentas para guardar proyectos en la nube.

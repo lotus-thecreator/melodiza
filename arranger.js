@@ -85,7 +85,7 @@ function updateBar() {
 
 // ---------- selección ----------
 function select(trackId, clipId) {
-  ST.selTrack = trackId; ST.selClip = clipId || null;
+  ST.selTrack = trackId; ST.selClip = clipId || null; emit('trackSel');
   document.querySelectorAll('#lanes .lane').forEach((l) => l.classList.toggle('sel', l.dataset.track === trackId));
   document.querySelectorAll('#lanes .clip').forEach((c) => c.classList.toggle('sel', c.dataset.id === ST.selClip));
   updateBar();

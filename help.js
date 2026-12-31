@@ -17,6 +17,10 @@ const PHONE = [
     ['Tocar el nombre de una pista', 'Abre sus ajustes: sonido, volumen, paneo y efectos.'],
     ['Pista de audio', 'Toca su nombre → Cargar audio. El audio aparece como un bloque con su onda y suena tal cual (sin notas). Se puede mover, recortar con el borde derecho, dividir y duplicar.'],
     ['Bucles y línea de tiempo', 'Son los mismos bloques: lo que dibujas en una vista aparece en la otra (hasta 8 bloques por pista tienen fila en Bucles).'],
+    ['🎹 Piano virtual', 'Toca el botón 🎹 (arriba, o en el editor). Toca las teclas y desliza el dedo para tocar varias notas seguidas. Con ◀ ▶ cambias de octava. Si la pista es de batería, salen pads.'],
+    ['Ruedas PITCH y BRILLO', 'Arrastra la rueda PITCH hacia arriba o abajo para doblar el tono: al soltarla regresa sola al centro. La rueda BRILLO abre o cierra el filtro y se queda donde la dejes.'],
+    ['● Grabar', 'Toca ● y se pone a sonar el proyecto; lo que toques en el piano o en un teclado MIDI se guarda en un bloque nuevo (o en el bloque donde estás, o en el del editor, en bucle). Las notas se ajustan a 1/16. 🔔 activa el metrónomo.'],
+    ['Teclado MIDI', 'Conéctalo por USB y toca el botón MIDI del piano (Chrome o Edge). Funcionan las notas, la rueda de pitch, la de modulación (brillo) y el pedal de sustain.'],
   ]),
   S('editor', 'Editor de notas (piano roll)', [
     ['1 toque en un espacio vacío', 'Pone una nota con el largo elegido en «Largo».'],
@@ -70,6 +74,10 @@ const PC = [
     ['Clic en el nombre de una pista', 'Abre sus ajustes: sonido, volumen, paneo y efectos.'],
     ['Pista de audio', 'Clic en su nombre → Cargar audio. Aparece como un bloque con su onda y suena tal cual (sin notas); se mueve, se recorta, se divide (S) y se duplica.'],
     ['Bucles y línea de tiempo', 'Son los mismos bloques: lo que dibujas en una vista aparece en la otra (hasta 8 bloques por pista tienen fila en Bucles).'],
+    ['🎹 Piano virtual', 'Botón 🎹 en la barra o en el editor. Clic y arrastra sobre las teclas para deslizarte entre notas; ◀ ▶ cambian la octava. En batería salen pads.'],
+    ['Ruedas PITCH y BRILLO', 'Arrástralas con el mouse o usa las flechas: ↑ ↓ mueven el pitch (regresa al centro al soltar) y ← → el brillo (se queda donde lo dejes).'],
+    ['● Grabar', 'Clic en ● y empieza a sonar; lo que toques con el mouse o un teclado MIDI se graba en un bloque (cuantizado a 1/16). Para detener: ■ o Espacio. 🔔 es el metrónomo.'],
+    ['Teclado MIDI', 'Conéctalo y pulsa el botón MIDI del piano (Chrome o Edge). Notas, pitch bend, rueda de modulación (brillo) y pedal de sustain.'],
   ]),
   S('editor', 'Editor de notas (piano roll)', [
     ['Clic en un espacio vacío', 'Pone una nota con el largo elegido en «Largo».'],

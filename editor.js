@@ -25,13 +25,14 @@ export const isOpen = () => $('editor').open;
 
 // ---------- abrir / cerrar ----------
 export function openEditor(t) {
-  tg = t; zoom = 1; selectMode = false; sel = new Set(); marquee = null;
+  tg = t; ST.edTg = t; zoom = 1; selectMode = false; sel = new Set(); marquee = null;
   const r = target(); if (!r) return;
   fillPatSelect(r.clip);
   $('edLenWrap').hidden = $('edSel').hidden = r.track.type === 'drums';
   syncSel();
   if (!$('editor').open) { $('editor').showModal(); if (document.activeElement) document.activeElement.blur(); }
   updateTitle();
+  emit('edOpen');
   requestAnimationFrame(() => { render(); scrollToUseful(); });
 }
 
@@ -465,7 +466,7 @@ export function initEditor() {
     r.clip.pat = np; extendLen(r);
     zoom = 1; render(); emit('project'); changed();
   };
-  $('editor').addEventListener('close', () => { tg = null; pts.clear(); g = null; two = null; selectMode = false; sel = new Set(); marquee = null; emit('project'); });
+  $('editor').addEventListener('close', () => { tg = null; ST.edTg = null; emit('edClose'); pts.clear(); g = null; two = null; selectMode = false; sel = new Set(); marquee = null; emit('project'); });
   on('project', () => {
     if (!$('editor').open) return;
     const r = target();
