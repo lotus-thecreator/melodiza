@@ -1,8 +1,8 @@
 // Motor: reloj/secuenciador (línea de tiempo o bucles), mezcla por pista y host de plugins WAM.
-import { STEPS_PER_BAR, playTrackNote } from './audio.js';
+import { STEPS_PER_BAR, playTrackNote, startLive, playDrum } from './audio.js';
 import { Strip } from './fx.js';
 import { slotClip, songSteps } from './clips.js';
-import { startLive, playDrum } from './audio.js';
+import { applyStepAuto, synthAt, autoNodes, hasAuto } from './auto.js';
 
 export class Engine {
   constructor() {
@@ -132,9 +132,12 @@ export class Engine {
     this.fire(track, n, midi, 0.9, this.ctx.currentTime + 0.005, 0.4);
   }
 
-  fire(track, n, midi, vel, t, dur) {
+  fire(track, n, midi, vel, t, dur, step) {
     if (track.type === 'wam') this.wamNote(n, midi, vel, t, dur);
-    else playTrackNote(this.ctx, n.strip.input, track, t, dur, midi, vel, this.buffers.get(track.id));
+    else {
+      const tr = step != null && track.auto && track.type === 'synth' ? { ...track, synth: synthAt(track, step) } : track;   // brillo/ataque/release automatizados
+      playTrackNote(this.ctx, n.strip.input, tr, t, dur, midi, vel, this.buffers.get(track.id));
+    }
   }
 
   // ---------- WAM (plugins del navegador) ----------
@@ -187,6 +190,7 @@ export class Engine {
     this.session.clear(); this.queue.clear();
     for (const s of this.live) { try { s.stop(); } catch (e) { /* ya terminó */ } }
     this.live.clear();
+    this.restoreAuto();
     for (const n of this.strips.values()) {
       if (!n.wam) continue;
       for (let m = 0; m < 128; m++) {
@@ -201,7 +205,7 @@ export class Engine {
     const p = this.project, stepDur = 60 / p.bpm / 4, run = this.runId;
     while (this.nextTime < this.ctx.currentTime + 0.12) {
       const s = this.step, when = this.nextTime;
-      if (this.mode === 'arr') this.scheduleArr(s, when, stepDur); else this.scheduleSession(s, when, stepDur);
+      if (this.mode === 'arr') { this.scheduleAuto(s, when, stepDur); this.scheduleArr(s, when, stepDur); } else this.scheduleSession(s, when, stepDur);
       setTimeout(() => { if (this.playing && this.runId === run && this.onStep) this.onStep(s); },
         Math.max(0, (when - this.ctx.currentTime) * 1000));
       this.marks.push({ t: when, s }); if (this.marks.length > 48) this.marks.shift();
@@ -211,6 +215,27 @@ export class Engine {
       this.step++;
       if (this.mode === 'arr' && this.step >= songSteps(p)) this.step = 0;
     }
+  }
+
+  // Automatización: las curvas mueven volumen, paneo y efectos paso a paso (con rampas suaves).
+  scheduleAuto(step, t, stepDur) {
+    const tracks = this.project.tracks, anySolo = tracks.some((x) => x.solo);
+    for (const tr of tracks) {
+      if (!hasAuto(tr)) continue;
+      applyStepAuto(this.node(tr).strip, tr, step, t, stepDur, !tr.mute && (!anySolo || tr.solo));
+    }
+  }
+
+  // Al parar, los controles vuelven a los valores de sus perillas
+  restoreAuto() {
+    if (!this.project || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    for (const tr of this.project.tracks) {
+      if (!hasAuto(tr)) continue;
+      for (const p of autoNodes(this.node(tr).strip, tr)) { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); }
+      this.applyFx(tr);
+    }
+    this.applyMix(this.project.tracks);
   }
 
   scheduleArr(step, t, stepDur) {
@@ -226,7 +251,7 @@ export class Engine {
         for (const nt of c.notes) {
           if (nt.t !== rel) continue;
           n = n || this.node(tr);
-          this.fire(tr, n, nt.p, nt.v ?? 0.8, t, nt.d * stepDur);
+          this.fire(tr, n, nt.p, nt.v ?? 0.8, t, nt.d * stepDur, step);
         }
       }
     }

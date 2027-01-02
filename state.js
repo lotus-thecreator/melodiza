@@ -68,12 +68,12 @@ export function markClean() { dirty = false; clearTimeout(saveTimer); }
 const undos = [], redos = [];
 const snap = () => JSON.stringify({
   bars: ST.project.bars,
-  t: ST.project.tracks.map((t) => ({ id: t.id, clips: t.clips })),
+  t: ST.project.tracks.map((t) => ({ id: t.id, clips: t.clips, auto: t.auto || null })),
 });
 function restore(s) {
   const o = JSON.parse(s);
   ST.project.bars = o.bars;
-  for (const x of o.t) { const t = getTrack(x.id); if (t) t.clips = x.clips; }
+  for (const x of o.t) { const t = getTrack(x.id); if (t) { t.clips = x.clips; if (x.auto) t.auto = x.auto; else delete t.auto; } }
   emit('project'); changed();
 }
 const notifyUndo = () => emit('undo', undos.length, redos.length);

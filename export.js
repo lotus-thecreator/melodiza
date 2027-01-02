@@ -1,4 +1,6 @@
 // Exportación: WAV (render offline, con efectos) y MIDI (.mid).
+import { DRUMS } from './audio.js';
+import { applyStepAuto, synthAt, hasAuto } from './auto.js';
 import { playTrackNote, STEPS_PER_BAR } from './audio.js';
 import { Strip } from './fx.js';
 import { flatNotes, songSteps } from './clips.js';
@@ -24,6 +26,7 @@ export async function renderWav(project, buffers) {
     if (!audible || (!notes.length && !audios.length)) continue;
     const strip = new Strip(ctx, master, false);
     strip.setFx(tr.fx); strip.setMix(tr.vol, tr.pan);
+    if (hasAuto(tr)) for (let s = 0; s < songSteps(project); s++) applyStepAuto(strip, tr, s, s * stepDur, stepDur, true);
     for (const c of audios) {
       const buf = buffers.get(tr.id); if (!buf) continue;
       const off = c.off || 0, dur = Math.min(c.len * stepDur, buf.duration - off);
@@ -32,7 +35,8 @@ export async function renderWav(project, buffers) {
       s.start(c.start * stepDur, off, dur);
     }
     for (const n of notes) {
-      playTrackNote(ctx, strip.input, tr, n.t * stepDur, n.d * stepDur, n.p, n.v ?? 0.8, buffers.get(tr.id));
+      const trn = tr.type === 'synth' && tr.auto ? { ...tr, synth: synthAt(tr, n.t) } : tr;
+      playTrackNote(ctx, strip.input, trn, n.t * stepDur, n.d * stepDur, n.p, n.v ?? 0.8, buffers.get(tr.id));
     }
   }
   const rendered = await ctx.startRendering();
@@ -85,8 +89,9 @@ export function projectToMidi(project) {
       const on = Math.round(n.t * tickPerStep);
       const off = Math.round((n.t + n.d) * tickPerStep);
       const vel = Math.max(1, Math.min(127, Math.round((n.v ?? 0.8) * 127)));
-      ev.push({ tick: on, order: 1, bytes: [0x90 | ch, n.p, vel] });
-      ev.push({ tick: off, order: 0, bytes: [0x80 | ch, n.p, 0] });
+      const key = tr.type === 'drums' ? (DRUMS.find((d) => d.note === n.p)?.gm ?? n.p) : n.p;   // batería: notas General MIDI
+      ev.push({ tick: on, order: 1, bytes: [0x90 | ch, key, vel] });
+      ev.push({ tick: off, order: 0, bytes: [0x80 | ch, key, 0] });
     }
     ev.sort((a, b) => a.tick - b.tick || a.order - b.order);
     const name = str(tr.name);

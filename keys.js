@@ -37,7 +37,9 @@ function build(force) {
   if (!t) { pk.className = 'pkeys msg'; pk.innerHTML = '<p class="muted">Elige una pista de teclado, batería o plugin para tocar.</p>'; return; }
   if (t.type === 'drums') {
     pk.className = 'pkeys pads';
-    pk.innerHTML = DRUMS.map((d) => `<div class="pad" data-n="${d.note}"><span>${d.name}</span></div>`).join('');
+    // en el mismo orden que las teclas de la computadora: 7 8 9 0 / u i o p / j k l ñ
+    const order = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7];
+    pk.innerHTML = order.map((i) => { const d = DRUMS[i]; return `<div class="pad" data-n="${d.note}"><span>${d.name}</span><kbd>${d.key}</kbd></div>`; }).join('');
     return;
   }
   const W = Math.max(8, Math.min(22, Math.floor(w / 34))), base = 12 * (oct + 1);
@@ -53,10 +55,31 @@ function sync() {
   if (dock.hidden) return;
   place(); build(false);
   const t = targetTrack(), drums = t && t.type === 'drums';
+  $('kLearn').hidden = !drums; if (drums) learnLabel();
   const wp = $('wPitch'), wb = $('wBright');
   wp.classList.toggle('off', !t || drums); wb.classList.toggle('off', !t || drums || t.type === 'wam' && false);
   wp.querySelector('.wthumb').style.top = (1 - (P.pitch + 1) / 2) * 100 + '%';
   wb.querySelector('.wthumb').style.top = (1 - getBright()) * 100 + '%';
+}
+
+// ---------- pads: teclas de la computadora y controlador MIDI ----------
+const NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const padName = (m) => NN[m % 12] + (Math.floor(m / 12) - 2);     // 40 = E1 ... 51 = D#2
+function learnLabel() {
+  $('kLearn').textContent = P.learn ? 'Toca tu primer pad…' : `Pads ${padName(P.padBase)}–${padName(P.padBase + DRUMS.length - 1)}`;
+  $('kLearn').classList.toggle('on', P.learn);
+}
+const padKeys = new Map();   // e.code -> nota
+function initPadKeys() {
+  document.addEventListener('keydown', (e) => {
+    if (dock.hidden || $('studio').hidden || e.repeat || isTyping(e) || otherDialog() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = targetTrack(); if (!t || t.type !== 'drums') return;
+    const k = e.key.toLowerCase();
+    const d = DRUMS.find((x) => x.key === k || (x.key === 'ñ' && e.code === 'Semicolon'));
+    if (!d) return;
+    e.preventDefault(); padKeys.set(e.code, d.note); noteOn(d.note, 0.9);
+  });
+  document.addEventListener('keyup', (e) => { const n = padKeys.get(e.code); if (n != null) { padKeys.delete(e.code); noteOff(n); } });
 }
 
 // ---------- teclas / pads ----------
@@ -133,7 +156,8 @@ function initWheels() {
 // ---------- inicio ----------
 export function initKeys() {
   dock = $('kbd'); pk = $('pKeys');
-  initPointers(); initWheels();
+  initPointers(); initWheels(); initPadKeys();
+  $('kLearn').onclick = () => { P.learn = !P.learn; learnLabel(); if (P.learn) toast('Toca el primer pad de tu controlador (el de la nota más baja)'); };
   $('kbdBtn').onclick = () => showKeys(dock.hidden);
   $('edKbd').onclick = () => showKeys(dock.hidden);
   $('kHide').onclick = () => showKeys(false);
@@ -150,7 +174,7 @@ export function initKeys() {
     const b = $('kMidi');
     b.classList.toggle('on', midiState.names.length > 0);
     b.textContent = midiState.names.length ? '🎹 ' + (midiState.names[0].length > 14 ? midiState.names[0].slice(0, 13) + '…' : midiState.names[0]) : 'MIDI';
-    b.title = midiState.error || '';
+    b.title = midiState.error || ''; if (!dock.hidden) learnLabel();
   });
   on('edOpen', () => { if (!dock.hidden) { place(); build(true); sync(); } });
   on('edClose', () => { place(); if (!dock.hidden) { build(true); sync(); } });

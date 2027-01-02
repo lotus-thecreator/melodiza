@@ -5,6 +5,8 @@ import { isFree, findFreeStart, deepCopy, clipEnd, MAX_BARS, freeSlot, audioStep
 import { drawThumb } from './thumb.js';
 import { fxActive } from './fx.js';
 
+import { isOpen, toggle as toggleAuto, buildRow } from './autopanel.js';
+import { hasAuto } from './auto.js';
 const ICON = { synth: '🎹', drums: '🥁', sampler: '🎧', wam: '🔌' };
 const SNAPS = [{ steps: 16, label: 'Compás' }, { steps: 4, label: 'Negra' }, { steps: 1, label: 'Paso' }];
 const wide = () => window.matchMedia('(min-width: 800px)').matches;
@@ -48,13 +50,14 @@ export function render() {
     lane.dataset.track = t.id; lane.style.setProperty('--c', t.color);
     lane.innerHTML = `<div class="lanehead" data-act="sheet">
         <span class="lname"><span class="ico">${ICON[t.type]}</span><span class="nm">${esc(t.name)}</span>${fxActive(t.fx) ? '<i class="fxdot" title="Efectos activos"></i>' : ''}</span>
-        <span class="lms"><button data-act="mute" class="${t.mute ? 'on mute' : ''}" aria-label="Silenciar">M</button><button data-act="solo" class="${t.solo ? 'on' : ''}" aria-label="Solo">S</button></span>
+        <span class="lms"><button data-act="mute" class="${t.mute ? 'on mute' : ''}" aria-label="Silenciar">M</button><button data-act="solo" class="${t.solo ? 'on' : ''}" aria-label="Solo">S</button><button data-act="auto" class="${hasAuto(t) ? 'has' : ''}${isOpen(t.id) ? ' on' : ''}" aria-label="Automatización" title="Automatización">∿</button></span>
       </div>
       <div class="lanebody" style="width:${bodyW}px"></div>`;
     const body = lane.querySelector('.lanebody');
     if (!t.clips.length) body.innerHTML = t.type === 'sampler' ? '<button class="importbtn" data-import>＋ Importar audio</button>' : '<span class="lanehint">Toca dos veces para crear un bloque</span>';
     for (const c of t.clips) body.appendChild(clipEl(t, c));
     lanes.appendChild(lane);
+    if (isOpen(t.id)) lanes.appendChild(buildRow(t, bodyW, bw));
   }
   updateBar();
   placeHead(ST.engine.playing && ST.mode === 'arr' ? ST.lastStep : ST.resumeStep);
@@ -210,7 +213,8 @@ function onMove(e) {
     const idx = laneIndexAt(e.clientY), target = ST.project.tracks[idx];
     drag.targetIdx = target && target.type === track.type && !clip.audio ? idx : drag.laneIdx;
     el.style.left = drag.start * sw() + 'px';
-    el.style.transform = `translateY(${(drag.targetIdx - drag.laneIdx) * LANE_H()}px)`;
+    const ls = document.querySelectorAll('#lanes .lane');
+    el.style.transform = `translateY(${ls[drag.targetIdx].getBoundingClientRect().top - ls[drag.laneIdx].getBoundingClientRect().top}px)`;
   } else {
     const next = track.clips.filter((c) => c.id !== clip.id && c.start >= clip.start).reduce((m, c) => Math.min(m, c.start), MAX_BARS * 16);
     const step = SNAPS[snapIdx].steps;
@@ -268,6 +272,7 @@ function onLaneClick(e) {
   if (!track) return;
   if (act && act.closest('.lanehead')) {
     const a = act.dataset.act;
+    if (a === 'auto') { e.stopPropagation(); toggleAuto(track.id); render(); return; }
     if (a === 'mute' || a === 'solo') {
       e.stopPropagation(); track[a] = !track[a];
       ST.engine.applyMix(ST.project.tracks); changed(); render(); return;

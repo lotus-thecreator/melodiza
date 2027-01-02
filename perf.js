@@ -3,7 +3,9 @@ import { ST, $, emit, getTrack, pushUndo, changed, toast } from './state.js';
 import * as S from './storage.js';
 import { isFree, clipEnd, PATS, freeSlot } from './clips.js';
 
-export const P = { pitch: 0, recording: false, sustain: false, springing: false };
+export const P = { pitch: 0, recording: false, sustain: false, springing: false, learn: false, padBase: 40 };
+try { const raw = localStorage.getItem('melodiza-padbase'); const v = raw == null ? NaN : +raw; if (v >= 0 && v < 117) P.padBase = v; } catch (e) { /* sin almacenamiento */ }
+export function setPadBase(n) { P.padBase = n; P.learn = false; try { localStorage.setItem('melodiza-padbase', String(n)); } catch (e) { /* sin almacenamiento */ } }
 const held = new Map();      // nota -> { track, h }
 const pending = new Set();   // notas soltadas con el pedal de sustain apretado
 let rec = null;              // { track, clip, created, open: Map(nota -> {t, abs, v}) }

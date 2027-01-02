@@ -3,6 +3,7 @@
 //   meta:<id>            -> resumen ligero para la lista (nombre, fecha, miniatura)
 //   sample:<id>:<track>  -> audios cargados (Blob)
 import { defaultFx, mergeFx } from './fx.js';
+import { DRUM_BASE, DRUMS, OLD_KIT } from './audio.js';
 import { flatNotes, defaultPat, SLOTS, MAX_BARS, clipEnd, freeSlot, audioSteps, findFreeStart, songSteps } from './clips.js';
 
 const DB = 'boceto-daw', STORE = 'kv';
@@ -41,7 +42,7 @@ export function newTrack(type, index) {
     id: newId(), type, name: `${names[type]} ${index + 1}`,
     color: COLORS[index % COLORS.length],
     vol: 0.8, pan: 0, mute: false, solo: false,
-    clips: [],
+    clips: [], kit: type === 'drums' ? 2 : undefined,
     fx: defaultFx(),
     synth: { wave: 'sawtooth', cutoff: 6000, attack: 0.01, release: 0.2 },
     root: 60, sampleName: '', wamUrl: '',
@@ -88,9 +89,9 @@ export function makeDemo() {
   const [dr, sy] = p.tracks;
   const beat = (fill) => {
     const notes = [];
-    [0, 8, 10].forEach((s) => notes.push({ t: s, d: 1, p: 36, v: 0.9 }));
-    [4, 12].forEach((s) => notes.push({ t: s, d: 1, p: 38, v: 0.8 }));
-    for (let s = 0; s < 16; s += 2) notes.push({ t: s, d: 1, p: 42, v: 0.5 });
+    [0, 8, 10].forEach((s) => notes.push({ t: s, d: 1, p: 40, v: 0.9 }));
+    [4, 12].forEach((s) => notes.push({ t: s, d: 1, p: 41, v: 0.8 }));
+    for (let s = 0; s < 16; s += 2) notes.push({ t: s, d: 1, p: 43, v: 0.5 });
     if (fill) [13, 14, 15].forEach((s) => notes.push({ t: s, d: 1, p: 45, v: 0.7 }));
     return notes;
   };
@@ -138,6 +139,11 @@ export function ensureShape(p) {
       if (c.start + c.len > MAX_BARS * 16) return;
       t.clips.push(c); p.bars = Math.max(p.bars, Math.ceil((c.start + c.len) / 16));
     });
+    // Batería: el kit ahora usa notas seguidas (40-51). Los proyectos anteriores se convierten una sola vez.
+    if (t.type === 'drums' && t.kit !== 2) {
+      for (const c of t.clips) c.notes = c.notes.map((n) => ({ ...n, p: OLD_KIT[n.p] ?? n.p }));
+      t.kit = 2;
+    }
     // filas únicas (0-7) y asignación automática a los bloques que aún no tienen
     const seen = new Set();
     for (const c of t.clips) {
